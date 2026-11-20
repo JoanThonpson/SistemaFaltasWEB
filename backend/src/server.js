@@ -17,6 +17,7 @@ const log = require('./utils/logger').criar('server');
 const db = require('./db/database');
 const seed = require('./db/seed');
 const { rotaNaoEncontrada, tratarErros } = require('./middlewares/erros');
+const guardaApi = require('./middlewares/guardaApi');
 
 const PASTA_FRONTEND = path.resolve(config.pastaBackend, '..', 'frontend');
 const CDNS = ['https://cdn.jsdelivr.net', 'https://cdnjs.cloudflare.com'];
@@ -59,26 +60,16 @@ app.use('/api', (req, res, next) => {
 });
 
 // ---------- rotas ----------
+// Nega por padrão: tudo em /api exige login, exceto as rotas públicas de middlewares/guardaApi.js
+app.use('/api', guardaApi);
+
 app.get('/api/saude', (req, res) => {
   const banco = db.prepare('SELECT 1 AS ok').get().ok === 1;
   res.json({ status: 'ok', banco: banco ? 'ok' : 'falha', horario: new Date().toISOString() });
 });
 
-// As rotas do sistema entram aqui (autenticação na Sprint 2, CRUDs na Sprint 3):
-app.use('/api/auth', require('./routes/auth'));
-
-//--------------------  teste protegido (apenas para demonstração) --------------------
-//app.get('/api/teste-protegido', require('./middlewares/auth'), (req, res) => {
-//  res.json({ mensagem: 'Acesso liberado!', usuario: req.usuario.nome });
-//});
-
-// ---------- frontend ----------
-if (fs.existsSync(PASTA_FRONTEND)) {
-  app.get('/', (req, res) => res.redirect('/login.html'));
-  app.use(express.static(PASTA_FRONTEND));
-} else {
-  log.aviso('Pasta do frontend não encontrada; só a API será servida.', { pasta: PASTA_FRONTEND });
-}
+// Todas as rotas da API ficam listadas em routes/index.js
+app.use('/api', require('./routes').router);
 
 // ---------- erros (sempre por último) ----------
 app.use(rotaNaoEncontrada);

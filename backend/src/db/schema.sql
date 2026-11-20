@@ -155,3 +155,6 @@ CREATE INDEX IF NOT EXISTS idx_logs_criado    ON logs(criado_em);
 CREATE INDEX IF NOT EXISTS idx_dd_disciplina  ON docente_disciplinas(disciplina_id);
 CREATE INDEX IF NOT EXISTS idx_dc_curso       ON docente_cursos(curso_id);
 CREATE INDEX IF NOT EXISTS idx_sync_iniciado  ON sync_execucoes(iniciado_em);
+CREATE INDEX IF NOT EXISTS idx_logs_usuario   ON logs(usuario_id, criado_em);
+CREATE INDEX IF NOT EXISTS idx_logs_acao      ON logs(acao, criado_em);
+CREATE INDEX IF NOT EXISTS idx_logs_modulo    ON logs(modulo, criado_em);

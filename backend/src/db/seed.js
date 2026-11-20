@@ -9,10 +9,11 @@
  *   node src/db/seed.js --resetar-master -> gera nova senha temporária do usuário "admin"
  */
 
-const crypto = require('node:crypto');
+
 const bcrypt = require('bcryptjs');
 const db = require('./database');
 const log = require('../utils/logger').criar('seed');
+const { gerarSenhaTemporaria } = require('../utils/senhaTemporaria');
 
 // sigla: usada na matriz abaixo
 const PERFIS = [
@@ -56,18 +57,7 @@ const MATRIZ = [
   ['gerenciar_dados',          'MAG'],
 ];
 
-function gerarSenhaTemporaria() {
-  // Sem caracteres ambíguos (0/O, 1/l/I). Atende à regra: minúscula, número e especial, 16 caracteres.
-  const grupos = ['abcdefghijkmnopqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789', '!@#$%*?'];
-  const todos = grupos.join('');
-  const chars = grupos.map((g) => g[crypto.randomInt(g.length)]);
-  while (chars.length < 16) chars.push(todos[crypto.randomInt(todos.length)]);
-  for (let i = chars.length - 1; i > 0; i -= 1) {
-    const j = crypto.randomInt(i + 1);
-    [chars[i], chars[j]] = [chars[j], chars[i]];
-  }
-  return chars.join('');
-}
+
 
 function executar({ resetarMaster = false } = {}) {
   const tabela = db
@@ -153,4 +143,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { executar };
+module.exports = { executar, MATRIZ };
