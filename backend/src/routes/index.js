@@ -1,6 +1,7 @@
 'use strict';
 
 const express = require('express');
+const cadastros = require('./cadastros');
 
 /**
  * Lista ÚNICA de rotas da API (prefixo relativo a /api).
@@ -12,6 +13,9 @@ const MONTAGEM = [
   ['/usuarios', require('./usuarios')],
   ['/perfis', require('./perfis')],
   ['/logs', require('./logs')],
+  ['/disciplinas', cadastros.disciplinas],
+  ['/cursos', cadastros.cursos],
+  ['/justificativas', cadastros.justificativas],
 ];
 
 const router = express.Router();

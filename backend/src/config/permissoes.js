@@ -15,7 +15,7 @@ const ROTULOS = {
   cadastrar_docente: 'cadastrar docentes',
   editar_docente: 'editar docentes',
   excluir_docente: 'excluir docentes',
-  cadastrar_aula: 'cadastrar a carga horária (aulas)',
+  cadastrar_aula: 'cadastrar hora/aula (quantidade de aulas)',
   ver_justificativas: 'visualizar justificativas',
   editar_justificativas: 'cadastrar ou editar justificativas',
   ver_relatorios: 'visualizar relatórios',

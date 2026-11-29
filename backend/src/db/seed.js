@@ -67,8 +67,9 @@ function executar({ resetarMaster = false } = {}) {
     throw new Error('Tabelas não encontradas. Rode antes: node src/db/run_schema.js');
   }
 
-  const inserirPerfil = db.prepare(
-    'INSERT OR IGNORE INTO perfis (nome, descricao, editavel, predefinido, oculto) VALUES (?, ?, ?, 1, ?)'
+    const inserirPerfil = db.prepare(
+    `INSERT INTO perfis (nome, descricao, editavel, predefinido, oculto)
+     SELECT ?, ?, ?, 1, ? WHERE NOT EXISTS (SELECT 1 FROM perfis WHERE nome = ?)`
   );
   const buscarPerfil = db.prepare('SELECT id FROM perfis WHERE nome = ?');
   const travarMaster = db.prepare("UPDATE perfis SET editavel = 0, oculto = 1 WHERE nome = 'Master'");
@@ -89,7 +90,7 @@ function executar({ resetarMaster = false } = {}) {
 
   const aplicar = db.transaction(() => {
     for (const p of PERFIS) {
-      resultado.perfisNovos += inserirPerfil.run(p.nome, p.descricao, p.editavel, p.oculto).changes;
+      resultado.perfisNovos += inserirPerfil.run(p.nome, p.descricao, p.editavel, p.oculto, p.nome).changes;
     }
     travarMaster.run();
 

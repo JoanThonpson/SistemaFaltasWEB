@@ -4,6 +4,7 @@ const { ErroApi } = require('../middlewares/erros');
 const { temPermissao } = require('../middlewares/permissoes');
 const { CHAVES, catalogo: catalogoDePermissoes } = require('../config/permissoes');
 const { limparNome } = require('../utils/normalizar');
+const { nomeValido } = require('../utils/texto');
 const Perfil = require('../models/Perfil');
 const Usuario = require('../models/usuario');
 const Log = require('../models/Log');
@@ -26,10 +27,7 @@ function perfilOuErro(id) {
 }
 
 function validarNomePerfil(valor, ignorarId = null) {
-  const nome = limparNome(valor);
-  if (nome.length < 3 || nome.length > 60) {
-    throw ErroApi.requisicaoInvalida('Informe o nome do perfil (de 3 a 60 caracteres).');
-  }
+  const nome = nomeValido(valor, { minimo: 3, maximo: 60, mensagem: 'Informe o nome do perfil (de 3 a 60 caracteres).' });
   if (Perfil.nomeEmUso(nome, ignorarId)) throw ErroApi.conflito('Já existe um perfil com este nome.');
   return nome;
 }

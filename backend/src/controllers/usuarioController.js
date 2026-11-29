@@ -3,7 +3,7 @@
 const bcrypt = require('bcryptjs');
 const { ErroApi } = require('../middlewares/erros');
 const { cpfValido, somenteDigitos } = require('../utils/validadores');
-const { limparNome } = require('../utils/normalizar');
+const { nomeValido } = require('../utils/texto');
 const { gerarSenhaTemporaria } = require('../utils/senhaTemporaria');
 const Usuario = require('../models/usuario');
 const Perfil = require('../models/Perfil');
@@ -30,11 +30,7 @@ function usuarioOuErro(id) {
 }
 
 function validarNome(valor) {
-  const nome = limparNome(valor);
-  if (nome.length < 3 || nome.length > 120) {
-    throw ErroApi.requisicaoInvalida('Informe o nome completo (de 3 a 120 caracteres).');
-  }
-  return nome;
+  return nomeValido(valor, { minimo: 3, maximo: 120, mensagem: 'Informe o nome completo (de 3 a 120 caracteres).' });
 }
 
 function validarCpf(valor) {
