@@ -111,8 +111,23 @@ function definirVinculos(id, { disciplinas, cursos }) {
   })();
 }
 
+/** Docente cadastrado no SISTEMA (sem CODPROF) com este nome (sem diferenciar acento/caixa)? Devolve { id, nome, ativo } ou undefined. */
+function buscarDoSistemaPorNome(nome, ignorarId = -1) {
+  const alvo = normalizar(nome);
+  return db
+    .prepare('SELECT id, nome, ativo FROM docentes WHERE cod_prof IS NULL AND id <> ?')
+    .all(ignorarId)
+    .find((d) => normalizar(d.nome) === alvo);
+}
+
+/** Já existe um docente VINDO DO RM com este nome? */
+function existeDoRmComNome(nome) {
+  const alvo = normalizar(nome);
+  return db.prepare('SELECT nome FROM docentes WHERE cod_prof IS NOT NULL').all().some((d) => normalizar(d.nome) === alvo);
+}
+
 function excluir(id) {
   db.prepare('DELETE FROM docentes WHERE id = ?').run(id); // os vínculos saem em cascata
 }
 
-module.exports = { listar, buscar, criar, atualizar, existentes, definirVinculos, excluir };
+module.exports = { listar, buscar, criar, atualizar, existentes, definirVinculos, buscarDoSistemaPorNome, existeDoRmComNome, excluir };

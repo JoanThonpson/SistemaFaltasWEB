@@ -26,6 +26,17 @@ function docenteOuErro(id) {
   return docente;
 }
 
+/** Dois docentes DO SISTEMA não podem ter o mesmo nome (evita o mesmo professor repetido). */
+function conferirNomeDoSistema(nome, ignorarId) {
+  const repetido = Docente.buscarDoSistemaPorNome(nome, ignorarId);
+  if (!repetido) return;
+  throw ErroApi.conflito(
+    repetido.ativo === 1
+      ? 'Já existe um docente do sistema com este nome.'
+      : 'Já existe um docente do sistema com este nome, mas ele está inativo. Reative-o em vez de cadastrar de novo.'
+  );
+}
+
 function validarAulas(valor) {
   if (!Number.isInteger(valor) || valor < 0 || valor > 999) {
     throw ErroApi.requisicaoInvalida('A quantidade de aulas (hora/aula) deve ser um número inteiro de 0 a 999.');
@@ -81,6 +92,7 @@ function obter(req, res) {
 function criar(req, res) {
   const corpo = corpoDe(req);
   const nome = nomeValido(corpo.nome, { minimo: 3, maximo: 120, mensagem: MSG_NOME });
+  conferirNomeDoSistema(nome, -1);
   const aulas = corpo.aulas !== undefined ? validarAulas(corpo.aulas) : 0;
   if (aulas !== 0 && !temPermissao(req.usuario, 'cadastrar_aula')) throw ErroApi.semPermissao(SEM_PERMISSAO_AULA);
   const disciplinas = corpo.disciplinas !== undefined ? validarIds(corpo.disciplinas, 'disciplinas', 'disciplinas') : [];
@@ -95,7 +107,10 @@ function criar(req, res) {
     detalhes: { docente: nome, aulas, disciplinas: disciplinas.length, cursos: cursos.length },
     ip: Log.ipDe(req),
   });
-  res.status(201).json({ docente: Docente.buscar(id) });
+  const aviso = Docente.existeDoRmComNome(nome)
+    ? 'Já existe um docente do RM com este nome. Quando o RM trouxer o mesmo professor, use "Vincular" para unificar os cadastros.'
+    : undefined;
+  res.status(201).json({ docente: Docente.buscar(id), ...(aviso && { aviso }) });
 }
 
 // PUT /api/docentes/:id   { nome?, aulas?, ativo?, disciplinas?: [ids], cursos?: [ids] }
@@ -113,6 +128,7 @@ function atualizar(req, res) {
     const nome = nomeValido(corpo.nome, { minimo: 3, maximo: 120, mensagem: MSG_NOME });
     if (nome !== atual.nome) {
       if (atual.origem === 'RM') throw ErroApi.conflito(MSG_RM); // o RM sempre prevalece sobre o nome
+      conferirNomeDoSistema(nome, id);
       novo.nome = nome;
     }
   }
