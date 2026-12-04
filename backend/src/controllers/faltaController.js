@@ -21,6 +21,14 @@ function idDaRota(req) {
   return id;
 }
 
+const MSG_INATIVO = 'Docente inativo: reative-o antes de alterar as faltas dele.';
+
+/** Faltas de docente inativo não se alteram nem se excluem: reativar primeiro (a reativação fica no log). */
+function exigirDocenteAtivo(falta) {
+  const docente = Docente.buscar(falta.docente.id);
+  if (docente && !docente.ativo) throw ErroApi.conflito(MSG_INATIVO);
+}
+
 function faltaOuErro(id) {
   const falta = Falta.buscar(id);
   if (!falta) throw ErroApi.naoEncontrado('Falta não encontrada.');
@@ -168,6 +176,7 @@ function criar(req, res) {
 function atualizar(req, res) {
   const id = idDaRota(req);
   const atual = faltaOuErro(id);
+  exigirDocenteAtivo(atual);
   const corpo = corpoDe(req);
   const campos = ['docente_id', 'disciplina_id', 'curso_id', 'quantidade', 'data', 'justificada', 'justificativa_id', 'observacoes', 'horario_inicio', 'horario_fim'];
   if (!campos.some((c) => corpo[c] !== undefined)) throw ErroApi.requisicaoInvalida('Informe ao menos um campo para alterar.');
@@ -193,6 +202,7 @@ function atualizar(req, res) {
 function excluir(req, res) {
   const id = idDaRota(req);
   const atual = faltaOuErro(id);
+  exigirDocenteAtivo(atual);
   Falta.excluir(id);
   Log.registrar({
     usuario: req.usuario,
