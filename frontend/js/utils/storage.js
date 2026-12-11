@@ -1,6 +1,12 @@
 // js/utils/storage.js
 // ============================================
-// SISTEMA DE DADOS CENTRALIZADO
+// SISTEMA DE DADOS CENTRALIZADO /// Funciona como um "banco de dados" local para o sistema, armazenando 
+// informações em memória e no localStorage do navegador. 
+// Ele gerencia usuários, perfis, disciplinas, cursos, justificativas, docentes, faltas e logs de ações do sistema. 
+// Além disso, fornece funções para validar CPF, formatar CPF e gerar senhas aleatórias.
+
+//AGORA ESTÁ INATIVO: O sistema de dados agora está inativo, pois a autenticação e o armazenamento de dados foram movidos para o servidor.
+
 // ============================================
 
 console.log('Storage inicializado...');

@@ -89,7 +89,7 @@ function criarFormularioAdmin() {
         <div class="mb-4">
             <h5 class="fw-bold text-center">
                 <i class="fas fa-user-shield me-2 text-warning"></i>
-                Acesso Administrador
+                Acesso Técnico
             </h5>
             <p class="text-muted text-center small">Acesso administrativo completo</p>
         </div>
@@ -119,15 +119,6 @@ function criarFormularioAdmin() {
                 <button type="submit" class="btn btn-warning btn-lg">
                     <i class="fas fa-sign-in-alt me-2"></i> Entrar como Admin
                 </button>
-            </div>
-            
-            <div class="mt-4 pt-3 border-top text-center">
-                <div class="alert alert-light border">
-                    <small class="text-muted">
-                        <i class="fas fa-info-circle me-1"></i>
-                        <strong>Senha padrão:</strong> admin123
-                    </small>
-                </div>
             </div>
         </form>
     `;
@@ -193,136 +184,55 @@ function configurarFormularioAdmin() {
 
 
 // Função para fazer login Admin/Usuário
-function fazerLoginAdmin() {
-    const senha = document.getElementById('passwordAdmin')?.value || '';
-    
-    console.log('Tentando login Admin com senha:', senha);
-    
-    // Usar SistemaStorage para autenticação
-    if (typeof SistemaStorage !== 'undefined') {
-        // Tentar autenticar como Master (admin)
-        const usuario = SistemaStorage.autenticarUsuario('admin', senha);
-        
-        if (usuario) {
-            console.log('✅ Login Master bem-sucedido:', usuario.nome);
-            
-            // Salvar usuário no SistemaStorage
-            SistemaStorage.setUsuarioAtual(usuario);
-            
-            // Também salvar no localStorage para compatibilidade
-            localStorage.setItem('sistema_faltas_auth', JSON.stringify({
-                id: usuario.id,
-                name: usuario.nome,
-                type: usuario.master ? 'master' : 'admin',
-                perfil_id: usuario.perfil_id,
-                loginTime: new Date().toISOString()
-            }));
-            
-            console.log('✅ Autenticação salva');
-            
-            // Redirecionar
-            setTimeout(() => {
-                console.log('Redirecionando para sistema.html...');
-                window.location.href = 'sistema.html';
-            }, 300);
-            
-            return;
-        }
-        
-        alert('❌ Senha incorreta para administrador!');
-        console.log('Senha incorreta para admin');
-        
-    } else {
-        console.error('SistemaStorage não disponível!');
-        alert('❌ Erro no sistema. Recarregue a página.');
-    }
-}
 
-// Função para fazer login com CPF
-function fazerLoginCPF() {
-    // 🔥 PREVENIR EXECUÇÃO DUPLICADA
-    if (_processandoLogin) {
-        console.log('⚠️ Login já em andamento, ignorando...');
+// ---------------------------------------------------------------------------
+// Login pela API (Sprint 4). A sessão fica num cookie httpOnly: não há mais senha no navegador.
+// ---------------------------------------------------------------------------
+let _senhaTemporaria = null; // senha usada no login; necessária para a troca obrigatória
+
+function aposLoginComSucesso(usuario, senhaDigitada) {
+    if (usuario.deve_trocar_senha) {
+        _senhaTemporaria = senhaDigitada;
+        mostrarModalTrocaSenha(usuario);
         return;
     }
+    window.location.href = 'sistema.html';
+}
+
+async function fazerLoginAdmin() {
+    if (_processandoLogin) return;
+    const senha = (document.getElementById('passwordAdmin') || {}).value || '';
+    if (!senha) { alert('❌ Digite a senha!'); return; }
+
     _processandoLogin = true;
-    
-    const cpf = document.getElementById('cpf')?.value || '';
-    const senha = document.getElementById('passwordCpf')?.value || '';
-    
-    console.log('Tentando login CPF:', cpf);
-    
-    // Validar CPF básico
-    if (!cpf || cpf.length < 11) {
-        alert('❌ Digite um CPF válido!');
-        _processandoLogin = false; // 🔥 Liberar
-        return;
-    }
-    
-    if (!senha) {
-        alert('❌ Digite a senha!');
-        _processandoLogin = false; // 🔥 Liberar
-        return;
-    }
-    
-    // Usar SistemaStorage para autenticação
-    if (typeof SistemaStorage !== 'undefined') {
-        // Tentar autenticar com CPF
-        const usuario = SistemaStorage.autenticarUsuario(cpf, senha);
-        
-        if (usuario) {
-            console.log('✅ Usuário encontrado:', usuario.nome);
-            
-            // 🔥 VERIFICAÇÃO DE USUÁRIO INATIVO
-            if (!usuario.ativo) {
-                alert('❌ Seu usuário está inativo. Entre em contato com o suporte para mais informações.');
-                
-                if (typeof SistemaStorage.registrarLog === 'function') {
-                    SistemaStorage.registrarLog('LOGIN_BLOQUEADO', 'Autenticação', 
-                        `Tentativa de login em usuário inativo: ${usuario.nome}`);
-                }
-                
-                _processandoLogin = false; // 🔥 Liberar
-                return;
-            }
-            
-            // 🔥 VERIFICAÇÃO DE TROCA DE SENHA
-            if (usuario.forcarTrocaSenha) {
-                console.log('⚠️ Usuário precisa trocar senha');
-                mostrarModalTrocaSenha(usuario);
-                return;
-            }
-            
-            // Se não precisar trocar senha, continua normalmente
-            SistemaStorage.setUsuarioAtual(usuario);
-            
-            localStorage.setItem('sistema_faltas_auth', JSON.stringify({
-                id: usuario.id,
-                name: usuario.nome,
-                type: usuario.master ? 'master' : 'usuario',
-                perfil_id: usuario.perfil_id,
-                perfil_nome: SistemaStorage.getNomePerfil(usuario.perfil_id),
-                loginTime: new Date().toISOString()
-            }));
-            
-            console.log('✅ Usuário autenticado:', usuario);
-            
-            setTimeout(() => {
-                console.log('Redirecionando para sistema.html...');
-                window.location.href = 'sistema.html';
-            }, 300);
-            
-        } else {
-            alert('❌ CPF ou senha incorretos!');
-            _processandoLogin = false; // 🔥 Liberar
-        }
-    } else {
-        alert('❌ Erro no sistema. Recarregue a página.');
-        _processandoLogin = false; // 🔥 Liberar
+    try {
+        const { usuario } = await Api.post('/api/auth/login', { login: 'admin', senha });
+        aposLoginComSucesso(usuario, senha);
+    } catch (e) {
+        alert('❌ ' + Api.texto(e));
+    } finally {
+        _processandoLogin = false;
     }
 }
 
-// Função para mostrar/ocultar senha
+async function fazerLoginCPF() {
+    if (_processandoLogin) return;
+    const cpf = ((document.getElementById('cpf') || {}).value || '').trim();
+    const senha = (document.getElementById('passwordCpf') || {}).value || '';
+    if (cpf.replace(/\D/g, '').length < 11) { alert('❌ Digite o CPF completo!'); return; }
+    if (!senha) { alert('❌ Digite a senha!'); return; }
+
+    _processandoLogin = true;
+    try {
+        const { usuario } = await Api.post('/api/auth/login', { cpf, senha });
+        aposLoginComSucesso(usuario, senha);
+    } catch (e) {
+        alert('❌ ' + Api.texto(e));
+    } finally {
+        _processandoLogin = false;
+    }
+}
+
 function togglePassword(inputId) {
     const input = document.getElementById(inputId);
     if (!input) {
@@ -346,115 +256,27 @@ function togglePassword(inputId) {
 
 //FUNÇÃO PARA MOSTRAR O MODAL DE TROCA DE SENHA
 
-function mostrarModalTrocaSenha(usuario){
+
+function mostrarModalTrocaSenha(usuario) {
     window.usuarioTrocaSenha = usuario;
-
-    const modal = new bootstrap.Modal(
-        document.getElementById('trocarSenhaModal')
-    );
-
-    modal.show();
+    document.getElementById('novaSenha').value = '';
+    document.getElementById('confirmarNovaSenha').value = '';
+    const elemento = document.getElementById('trocarSenhaModal');
+    bootstrap.Modal.getOrCreateInstance(elemento, { backdrop: 'static', keyboard: false }).show();
 }
 
-function salvarNovaSenha() {
-    console.log('🔑 Salvando nova senha...');
-    
-    const senha = document.getElementById('novaSenha').value;
-    const confirmar = document.getElementById('confirmarNovaSenha').value;
-    const usuario = window.usuarioTrocaSenha;
-    
-    // Validações básicas
-    if (!senha) {
-        alert('❌ Digite a nova senha!');
-        return;
-    }
-    
-    // 🔥 VALIDAÇÃO DE SENHA FORTE - APENAS PARA USUÁRIOS NÃO-MASTER
-    if (!usuario.master) {
-        // Verificar tamanho mínimo
-        if (senha.length < 8) {
-            alert('❌ A senha deve ter pelo menos 8 caracteres!');
-            return;
-        }
-        
-        // Verificar letra maiúscula
-        if (!/[A-Z]/.test(senha)) {
-            alert('❌ A senha deve conter pelo menos uma letra MAIÚSCULA!');
-            return;
-        }
-        
-        // Verificar letra minúscula
-        if (!/[a-z]/.test(senha)) {
-            alert('❌ A senha deve conter pelo menos uma letra minúscula!');
-            return;
-        }
-        
-        // Verificar número
-        if (!/[0-9]/.test(senha)) {
-            alert('❌ A senha deve conter pelo menos um número!');
-            return;
-        }
-        
-        // Verificar caractere especial
-        if (!/[!@#$%&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(senha)) {
-            alert('❌ A senha deve conter pelo menos um caractere especial (ex: @, #, $, %, &, !)');
-            return;
-        }
-    } else {
-        // Para Master, apenas tamanho mínimo básico
-        if (senha.length < 6) {
-            alert('❌ A senha deve ter pelo menos 6 caracteres!');
-            return;
-        }
-    }
-    
-    // Verificar se as senhas coincidem
-    if (senha !== confirmar) {
-        alert('❌ As senhas não coincidem!');
-        return;
-    }
-    
-    if (!usuario) {
-        alert('❌ Erro: usuário não identificado!');
-        return;
-    }
-    
-    console.log('🔄 Usuário para atualizar:', usuario.nome, 'ID:', usuario.id);
-    
-    // ✅ CORREÇÃO: Passar o ID numérico e os dados separadamente
-    const dadosAtualizados = {
-        senha_hash: senha,
-        forcarTrocaSenha: false
-    };
-    
-    // Chamar o método com ID e dados separados
-    const resultado = SistemaStorage.atualizarUsuario(usuario.id, dadosAtualizados);
-    
-    if (resultado) {
-        console.log('✅ Senha atualizada com sucesso!');
-        
-        // Fechar o modal
-        const modalElement = document.getElementById('trocarSenhaModal');
-        const modal = bootstrap.Modal.getInstance(modalElement);
-        if (modal) {
-            modal.hide();
-        }
-        
-        // Limpar os campos
-        document.getElementById('novaSenha').value = '';
-        document.getElementById('confirmarNovaSenha').value = '';
-        
-        // Limpar a variável global
-        window.usuarioTrocaSenha = null;
-        
-        // Mostrar mensagem de sucesso (apenas UMA vez)
-        alert('✅ Senha atualizada com sucesso! Faça login novamente.');
-        
-        // Redirecionar para a tela de login
-        window.location.href = 'login.html';
-        
-    } else {
-        console.error('❌ Erro ao atualizar senha');
-        alert('❌ Erro ao atualizar senha. Tente novamente.');
+async function salvarNovaSenha() {
+    const nova = document.getElementById('novaSenha').value;
+    const confirmacao = document.getElementById('confirmarNovaSenha').value;
+    if (!nova) { alert('❌ Digite a nova senha!'); return; }
+    if (nova !== confirmacao) { alert('❌ As senhas não conferem!'); return; }
+
+    try {
+        await Api.post('/api/auth/trocar-senha', { senhaAtual: _senhaTemporaria, novaSenha: nova });
+        _senhaTemporaria = null;
+        alert('✅ Senha alterada com sucesso!');
+        window.location.href = 'sistema.html'; // a sessão continua válida
+    } catch (e) {
+        alert('❌ ' + Api.texto(e));
     }
 }

@@ -71,6 +71,14 @@ app.get('/api/saude', (req, res) => {
 // Todas as rotas da API ficam listadas em routes/index.js
 app.use('/api', require('./routes').router);
 
+// ---------- frontend ----------
+// Serve os arquivos estáticos da pasta frontend (login.html, sistema.html, js/, css/).
+// Fica antes do 404 para que qualquer arquivo existente seja servido; só o que não existe cai no rotaNaoEncontrada.
+app.use(express.static(PASTA_FRONTEND));
+
+// Raiz → login (evita 404 quando alguém abre http://localhost:3000/).
+app.get('/', (req, res) => res.redirect('/login.html'));
+
 // ---------- erros (sempre por último) ----------
 app.use(rotaNaoEncontrada);
 app.use(tratarErros);
