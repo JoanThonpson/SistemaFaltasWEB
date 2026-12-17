@@ -121,6 +121,129 @@ const SistemaStorage = (() => {
     }));
   }
 
+
+  // ---------- gravação (também síncrona: a tela espera a resposta e mostra a mensagem do servidor) ----------
+  let ultimoErro = null;
+
+  function enviar(metodo, caminho, corpo) {
+    const xhr = new XMLHttpRequest();
+    xhr.open(metodo, caminho, false);
+    xhr.setRequestHeader('Accept', 'application/json');
+    if (corpo !== undefined) {
+      xhr.setRequestHeader('Content-Type', 'application/json; charset=utf-8');
+      xhr.send(JSON.stringify(corpo));
+    } else {
+      xhr.send();
+    }
+    let dados = null;
+    try { dados = JSON.parse(xhr.responseText); } catch { dados = null; }
+    if (xhr.status >= 200 && xhr.status < 300) return dados;
+    const erro = (dados && dados.erro) || {};
+    const e = new Error(erro.mensagem || 'Erro inesperado. Tente novamente.');
+    e.status = xhr.status;
+    e.codigo = erro.codigo;
+    e.detalhes = erro.detalhes;
+    throw e;
+  }
+
+  /** Executa uma gravação. Devolve o resultado, ou false (guardando a mensagem do servidor). */
+  function gravar(acao) {
+    ultimoErro = null;
+    try {
+      const resultado = acao();
+      carregarTudo(); // atualiza a cópia em memória com o que o servidor guardou
+      return resultado;
+    } catch (e) {
+      if (e.status === 401 && e.codigo === 'NAO_AUTENTICADO') {
+        window.location.replace(PAGINA_DE_LOGIN);
+        return false;
+      }
+      const varias = Array.isArray(e.detalhes) && e.detalhes.length > 1 && e.detalhes.every((d) => typeof d === 'string');
+      ultimoErro = varias ? e.detalhes.join('\n') : e.message;
+      return false;
+    }
+  }
+
+  const SINGULAR = { disciplinas: 'disciplina', cursos: 'curso', justificativas: 'justificativa' };
+  const idDe = (chave, nome) => {
+    const item = estado.info[chave].find((i) => i.nome === nome);
+    return item ? item.id : undefined;
+  };
+  function criarCadastro(chave, nome) {
+    const novo = enviar('POST', `/api/${chave}`, { nome })[SINGULAR[chave]];
+    estado.info[chave].push(novo);
+    estado[chave].push(novo.nome);
+    return novo.id;
+  }
+  // Nomes que ainda não existem (digitados no formulário do docente) são cadastrados antes.
+  const garantirIds = (chave, lista) => lista.map((nome) => { const id = idDe(chave, nome); return id !== undefined ? id : criarCadastro(chave, nome); });
+  const podeAulas = () => !!(estado.usuarioAtual.master || (estado.perfilAtual.permissoes || {}).cadastrar_aula);
+
+  const adicionarCadastro = (chave) => (nome) => gravar(() => { criarCadastro(chave, nome); return true; });
+  const removerCadastro = (chave) => (nome) => gravar(() => {
+    const id = idDe(chave, nome);
+    if (id === undefined) throw new Error('Item não encontrado. Atualize a página.');
+    enviar('DELETE', `/api/${chave}/${id}`);
+    return true;
+  });
+  const renomearCadastro = (chave) => (atual, novo) => gravar(() => {
+    const id = idDe(chave, atual);
+    if (id === undefined) throw new Error('Item não encontrado. Atualize a página.');
+    enviar('PUT', `/api/${chave}/${id}`, { nome: novo });
+    return true;
+  });
+
+  function adicionarDocente(d) {
+    return gravar(() => {
+      const corpo = { nome: d.nome, disciplinas: garantirIds('disciplinas', d.disciplinas || []), cursos: garantirIds('cursos', d.cursos || []) };
+      if (podeAulas() && Number.isInteger(d.aulas)) corpo.aulas = d.aulas; // sem a permissão, o servidor guarda 0
+      const { docente } = enviar('POST', '/api/docentes', corpo);
+      if (d.ativo === false) enviar('PUT', `/api/docentes/${docente.id}`, { ativo: false });
+      return docente.id;
+    });
+  }
+
+  function atualizarDocente(id, d) {
+    return gravar(() => {
+      const atual = estado.docentes.find((x) => x.id === id);
+      if (!atual) throw new Error('Docente não encontrado. Atualize a página.');
+      const corpo = {
+        disciplinas: garantirIds('disciplinas', d.disciplinas !== undefined ? d.disciplinas : atual.disciplinas),
+        cursos: garantirIds('cursos', d.cursos !== undefined ? d.cursos : atual.cursos),
+      };
+      if (d.nome !== undefined && d.nome !== atual.nome) corpo.nome = d.nome;
+      if (d.aulas !== undefined && d.aulas !== atual.aulas && podeAulas()) corpo.aulas = d.aulas;
+      if (d.ativo !== undefined && d.ativo !== atual.ativo) corpo.ativo = d.ativo;
+      enviar('PUT', `/api/docentes/${id}`, corpo);
+      return true;
+    });
+  }
+
+  const removerDocente = (id) => gravar(() => { enviar('DELETE', `/api/docentes/${id}`); return true; });
+
+  function corpoFalta(f) {
+    const justificada = !!f.justificada;
+    return {
+      docente_id: Number(f.docenteId),
+      disciplina_id: idDe('disciplinas', f.disciplina),
+      curso_id: idDe('cursos', f.curso),
+      quantidade: Number(f.quantidadeFaltas),
+      data: f.data,
+      justificada,
+      justificativa_id: justificada ? (idDe('justificativas', f.justificativa) ?? null) : null,
+      observacoes: f.observacoes || null,
+      horario_inicio: f.horarioInicio || null,
+      horario_fim: f.horarioFim || null,
+    };
+  }
+  const adicionarFalta = (f) => gravar(() => enviar('POST', '/api/faltas', corpoFalta(f)).falta.id);
+  const atualizarFalta = (id, f) => gravar(() => {
+    const atual = estado.faltas.find((x) => x.id === id) || {};
+    enviar('PUT', `/api/faltas/${id}`, corpoFalta({ ...atual, ...f }));
+    return true;
+  });
+  const removerFalta = (id) => gravar(() => { enviar('DELETE', `/api/faltas/${id}`); return true; });
+
   function tratarFalhaDeCarga(e) {
     if (e.status === 401 || e.codigo === 'TROCA_SENHA_OBRIGATORIA') {
       window.location.replace(PAGINA_DE_LOGIN);
@@ -179,18 +302,26 @@ const SistemaStorage = (() => {
       } catch { /* a sessão expira sozinha */ }
     },
 
-    // Gravações: pacote 3 (cadastros, docentes e faltas) e pacote 4 (usuários e perfis).
-    adicionarDisciplina: naoConectado('adicionarDisciplina'),
-    adicionarCurso: naoConectado('adicionarCurso'),
-    adicionarJustificativa: naoConectado('adicionarJustificativa'),
-    removerDisciplina: naoConectado('removerDisciplina'),
-    removerCurso: naoConectado('removerCurso'),
-    adicionarDocente: naoConectado('adicionarDocente'),
-    atualizarDocente: naoConectado('atualizarDocente'),
-    removerDocente: naoConectado('removerDocente'),
-    adicionarFalta: naoConectado('adicionarFalta'),
-    atualizarFalta: naoConectado('atualizarFalta'),
-    removerFalta: naoConectado('removerFalta'),
+    // Gravações de cadastros, docentes e faltas (pacote 3).
+    adicionarDisciplina: adicionarCadastro('disciplinas'),
+    adicionarCurso: adicionarCadastro('cursos'),
+    adicionarJustificativa: adicionarCadastro('justificativas'),
+    removerDisciplina: removerCadastro('disciplinas'),
+    removerCurso: removerCadastro('cursos'),
+    renomearDisciplina: renomearCadastro('disciplinas'),
+    renomearCurso: renomearCadastro('cursos'),
+    renomearJustificativa: renomearCadastro('justificativas'),
+    adicionarDocente,
+    atualizarDocente,
+    removerDocente,
+    adicionarFalta,
+    atualizarFalta,
+    removerFalta,
+    get ultimoErro() { return ultimoErro; },
+    /** Mensagem do servidor para mostrar ao usuário (ou o texto padrão); consome o erro guardado. */
+    mensagemDoErro(padrao) { const m = ultimoErro || padrao; ultimoErro = null; return m; },
+
+    // Usuários e perfis: pacote 4.
     adicionarUsuario: naoConectado('adicionarUsuario'),
     atualizarUsuario: naoConectado('atualizarUsuario'),
     removerUsuario: naoConectado('removerUsuario'),

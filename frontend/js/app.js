@@ -371,7 +371,7 @@ function salvarPermissoes() {
         
         alert(`✅ Permissões do perfil "${perfil.nome}" atualizadas com sucesso!`);
     } else {
-        alert('❌ Erro ao salvar permissões!');
+        alert('❌ ' + SistemaStorage.mensagemDoErro('Erro ao salvar permissões!'));
     }
 }
 
@@ -458,7 +458,7 @@ function salvarPermissoesPerfil(perfilId, modalContainer) {
         
         alert(`✅ Permissões do perfil "${perfil.nome}" atualizadas com sucesso!`);
     } else {
-        alert('❌ Erro ao salvar permissões!');
+        alert('❌ ' + SistemaStorage.mensagemDoErro('Erro ao salvar permissões!'));
     }
 }
 
@@ -688,7 +688,7 @@ window.excluirDocente = function(id) {
                 atualizarTabelaFaltas();
                 alert('✅ Docente excluído com sucesso!');
             } else {
-                alert('❌ Erro ao excluir docente.');
+                alert('❌ ' + SistemaStorage.mensagemDoErro('Erro ao excluir docente.'));
             }
         }
     }, 'Você não tem permissão para excluir docentes!');
@@ -798,7 +798,7 @@ window.excluirFalta = function(id) {
                 atualizarFiltroAnos();
                 alert('✅ Falta excluída com sucesso!');
             } else {
-                alert('❌ Erro ao excluir falta.');
+                alert('❌ ' + SistemaStorage.mensagemDoErro('Erro ao excluir falta.'));
             }
         }
     }, 'Você não tem permissão para excluir faltas!');
@@ -1078,14 +1078,14 @@ function salvarUsuario() {
         resultado = SistemaStorage.atualizarUsuario(usuarioId, dadosUsuario);
         mensagem = resultado ? 
             '✅ Usuário atualizado com sucesso!' : 
-            '❌ Erro ao atualizar usuário!';
+            '❌ ' + SistemaStorage.mensagemDoErro('Erro ao atualizar usuário!');
     } else {
         // Novo usuário
         const id = SistemaStorage.adicionarUsuario(dadosUsuario);
         resultado = !!id;
         mensagem = resultado ? 
             '✅ Usuário cadastrado com sucesso!' : 
-            '❌ Erro ao cadastrar usuário!';
+            '❌ ' + SistemaStorage.mensagemDoErro('Erro ao cadastrar usuário!');
     }
     
     if (resultado) {
@@ -1298,7 +1298,7 @@ window.excluirUsuario = function(id) {
             carregarListaUsuarios();
             alert('✅ Usuário excluído com sucesso!');
         } else {
-            alert('❌ Erro ao excluir usuário.');
+            alert('❌ ' + SistemaStorage.mensagemDoErro('Erro ao excluir usuário.'));
         }
     }
 };
@@ -2669,7 +2669,7 @@ function salvarDocente() {
         });
         
     } else {
-        alert('❌ Erro ao salvar docente!');
+        alert('❌ ' + SistemaStorage.mensagemDoErro('Erro ao salvar docente!'));
     }
 }
 
@@ -2898,14 +2898,14 @@ function salvarFalta() {
         resultado = SistemaStorage.atualizarFalta(faltaEditandoId, dadosFalta);
         mensagem = resultado ? 
             '✅ Falta atualizada com sucesso!' : 
-            '❌ Erro ao atualizar falta!';
+            '❌ ' + SistemaStorage.mensagemDoErro('Erro ao atualizar falta!');
     } else {
         // NOVA FALTA
         const id = SistemaStorage.adicionarFalta(dadosFalta);
         resultado = !!id;
         mensagem = resultado ? 
             '✅ Falta registrada com sucesso!' : 
-            '❌ Erro ao salvar falta!';
+            '❌ ' + SistemaStorage.mensagemDoErro('Erro ao salvar falta!');
     }
     
     if (resultado) {
@@ -3007,7 +3007,7 @@ function salvarDisciplina() {
         
         alert(`✅ Disciplina "${nome}" adicionada com sucesso!`);
     } else {
-        alert(`❌ A disciplina "${nome}" já existe!`);
+        alert('❌ ' + SistemaStorage.mensagemDoErro(`A disciplina "${nome}" já existe!`));
     }
 }
 
@@ -3070,33 +3070,15 @@ window.editarDisciplina = function(nomeAtual) {
     );
     
     if (existe) {
-        alert(`❌ A disciplina "${novoNomeTrim}" já existe!`);
+        alert('❌ ' + SistemaStorage.mensagemDoErro(`A disciplina "${novoNomeTrim}" já existe!`));
         return;
     }
     
     // Atualizar em todos os lugares
-    const index = SistemaStorage.disciplinas.indexOf(nomeAtual);
-    if (index !== -1) {
-        SistemaStorage.disciplinas[index] = novoNomeTrim;
-        SistemaStorage.salvar('disciplinas', SistemaStorage.disciplinas);
+    if (!SistemaStorage.renomearDisciplina(nomeAtual, novoNomeTrim)) {
+        alert('❌ ' + SistemaStorage.mensagemDoErro('Erro ao renomear a disciplina!'));
+        return;
     }
-    
-    // Atualizar docentes
-    SistemaStorage.docentes.forEach(docente => {
-        const disciplinaIndex = docente.disciplinas.indexOf(nomeAtual);
-        if (disciplinaIndex !== -1) {
-            docente.disciplinas[disciplinaIndex] = novoNomeTrim;
-        }
-    });
-    SistemaStorage.salvar('docentes', SistemaStorage.docentes);
-    
-    // Atualizar faltas
-    SistemaStorage.faltas.forEach(falta => {
-        if (falta.disciplina === nomeAtual) {
-            falta.disciplina = novoNomeTrim;
-        }
-    });
-    SistemaStorage.salvar('faltas', SistemaStorage.faltas);
     
     // Atualizar interface
     carregarListaDisciplinas();
@@ -3200,7 +3182,7 @@ function salvarCurso() {
         
         alert(`✅ Curso "${nome}" adicionado com sucesso!`);
     } else {
-        alert(`❌ O curso "${nome}" já existe!`);
+        alert('❌ ' + SistemaStorage.mensagemDoErro(`O curso "${nome}" já existe!`));
     }
 }
 
@@ -3382,7 +3364,7 @@ function salvarJustificativa() {
         
         alert(`✅ Justificativa "${descricao}" adicionada com sucesso!`);
     } else {
-        alert(`❌ A justificativa "${descricao}" já existe!`);
+        alert('❌ ' + SistemaStorage.mensagemDoErro(`A justificativa "${descricao}" já existe!`));
     }
 }
 
@@ -3625,14 +3607,14 @@ function salvarPerfil() {
         resultado = SistemaStorage.atualizarPerfil(perfilId, dadosPerfil);
         mensagem = resultado ? 
             '✅ Perfil atualizado com sucesso!' : 
-            '❌ Erro ao atualizar perfil!';
+            '❌ ' + SistemaStorage.mensagemDoErro('Erro ao atualizar perfil!');
     } else {
         // Novo perfil
         const id = SistemaStorage.adicionarPerfil(dadosPerfil);
         resultado = !!id;
         mensagem = resultado ? 
             '✅ Perfil cadastrado com sucesso!' : 
-            '❌ Erro ao cadastrar perfil!';
+            '❌ ' + SistemaStorage.mensagemDoErro('Erro ao cadastrar perfil!');
     }
     
     if (resultado) {
@@ -4190,7 +4172,7 @@ window.editarPermissoesPerfil = function(perfilId) {
                     aplicarPermissoesInterface();
                 }
             } else {
-                alert('❌ Erro ao atualizar permissões!');
+                alert('❌ ' + SistemaStorage.mensagemDoErro('Erro ao atualizar permissões!'));
             }
         }
     }
@@ -4381,7 +4363,7 @@ function salvarPermissoes() {
         
         alert(`✅ Permissões do perfil "${perfil.nome}" atualizadas com sucesso!`);
     } else {
-        alert('❌ Erro ao salvar permissões!');
+        alert('❌ ' + SistemaStorage.mensagemDoErro('Erro ao salvar permissões!'));
     }
 }
 
@@ -4435,7 +4417,7 @@ window.editarPermissoesPerfil = function(perfilId) {
         modal.show();
     } else {
         console.error('Modal de permissões não encontrado!');
-        alert('❌ Erro ao abrir modal de permissões!');
+        alert('❌ ' + SistemaStorage.mensagemDoErro('Erro ao abrir modal de permissões!'));
     }
 };
 
@@ -4465,32 +4447,14 @@ window.editarCurso = function(nomeAtual) {
     );
     
     if (existe) {
-        alert(`❌ O curso "${novoNomeTrim}" já existe!`);
+        alert('❌ ' + SistemaStorage.mensagemDoErro(`O curso "${novoNomeTrim}" já existe!`));
         return;
     }
     
-    const index = SistemaStorage.cursos.indexOf(nomeAtual);
-    if (index !== -1) {
-        SistemaStorage.cursos[index] = novoNomeTrim;
-        SistemaStorage.salvar('cursos', SistemaStorage.cursos);
+    if (!SistemaStorage.renomearCurso(nomeAtual, novoNomeTrim)) {
+        alert('❌ ' + SistemaStorage.mensagemDoErro('Erro ao renomear o curso!'));
+        return;
     }
-    
-    // Atualizar docentes que usam este curso
-    SistemaStorage.docentes.forEach(docente => {
-        const cursoIndex = docente.cursos.indexOf(nomeAtual);
-        if (cursoIndex !== -1) {
-            docente.cursos[cursoIndex] = novoNomeTrim;
-        }
-    });
-    SistemaStorage.salvar('docentes', SistemaStorage.docentes);
-    
-    // Atualizar faltas que usam este curso
-    SistemaStorage.faltas.forEach(falta => {
-        if (falta.curso === nomeAtual) {
-            falta.curso = novoNomeTrim;
-        }
-    });
-    SistemaStorage.salvar('faltas', SistemaStorage.faltas);
     
     carregarListaCursos();
     atualizarSelectsCursos();
@@ -4513,23 +4477,14 @@ window.editarJustificativaConfig = function(descricaoAtual) {
     );
     
     if (existe) {
-        alert(`❌ A justificativa "${novaDescricaoTrim}" já existe!`);
+        alert('❌ ' + SistemaStorage.mensagemDoErro(`A justificativa "${novaDescricaoTrim}" já existe!`));
         return;
     }
     
-    const index = SistemaStorage.justificativas.indexOf(descricaoAtual);
-    if (index !== -1) {
-        SistemaStorage.justificativas[index] = novaDescricaoTrim;
-        SistemaStorage.salvar('justificativas', SistemaStorage.justificativas);
+    if (!SistemaStorage.renomearJustificativa(descricaoAtual, novaDescricaoTrim)) {
+        alert('❌ ' + SistemaStorage.mensagemDoErro('Erro ao renomear a justificativa!'));
+        return;
     }
-    
-    // Atualizar faltas que usam esta justificativa
-    SistemaStorage.faltas.forEach(falta => {
-        if (falta.justificativa === descricaoAtual) {
-            falta.justificativa = novaDescricaoTrim;
-        }
-    });
-    SistemaStorage.salvar('faltas', SistemaStorage.faltas);
     
     carregarListaJustificativasConfig();
     carregarJustificativas();
@@ -4569,7 +4524,7 @@ window.excluirPerfil = function(id) {
             carregarListaPerfis();
             alert('✅ Perfil excluído com sucesso!');
         } else {
-            alert('❌ Erro ao excluir perfil.');
+            alert('❌ ' + SistemaStorage.mensagemDoErro('Erro ao excluir perfil.'));
         }
     }
 };
