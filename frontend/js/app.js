@@ -966,17 +966,18 @@ function atualizarSelectsJustificativas() {
 }
 
 function configurarInterface() {
+    iniciarBaloesDeAjuda();
     // Configurar datas
     const hoje = new Date();
     const dataInicio = document.getElementById('dataInicio');
     const dataFim = document.getElementById('dataFim');
     
     if (dataInicio) {
-        dataInicio.value = new Date(hoje.getFullYear(), hoje.getMonth(), 1)
-            .toISOString().split('T')[0];
+        dataInicio.value = dataLocalISO(new Date(hoje.getFullYear(), hoje.getMonth(), 1))
+            ;
     }
     if (dataFim) {
-        dataFim.value = hoje.toISOString().split('T')[0];
+        dataFim.value = dataLocalISO(hoje);
     }
     
     // Atualizar tabelas
@@ -1808,7 +1809,7 @@ function atualizarTabelaDocentes() {
         if (buscaAtual) {
             const nomeNormalizado = docente.nome.toLowerCase();
             const buscaNormalizada = buscaAtual.toLowerCase();
-            return nomeNormalizado.includes(buscaNormalizada);
+            return nomeNormalizado.includes(buscaNormalizada) || (docente.cod_prof !== null && docente.cod_prof !== undefined && String(docente.cod_prof) === buscaAtual.trim());
         }
         
         return true;
@@ -1852,8 +1853,8 @@ function atualizarTabelaDocentes() {
     docentesOrdenados.forEach(docente => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td>${docente.id}</td>
-            <td>${docente.nome}</td>
+            <td>${docente.origem === 'RM' ? `${docente.cod_prof} <span class="badge bg-info text-dark ms-1">RM</span>` : docente.id}</td>
+            <td>${docente.nome}${docente.origem === 'RM' ? ' <i class="fas fa-lock text-muted ms-1" title="Nome sincronizado do RM"></i>' : ''}</td>
             <td>${docente.disciplinas.join(', ')}</td>
             <td>${docente.cursos.join(', ')}</td>
             <td>${docente.aulas}</td>
@@ -2317,6 +2318,19 @@ function aplicarFiltroEstatisticas() {
 // ========== FUNÇÕES DE DOCENTE ==========
 
 // Função para abrir modal de docente com múltiplas disciplinas/cursos
+/** Nome do docente vindo do RM é só leitura; a hora/aula depende da permissão. */
+function definirCamposDoDocente(doRM) {
+    const nome = document.getElementById('docenteNome');
+    const avisoNome = document.getElementById('docenteNomeAviso');
+    if (nome) nome.readOnly = doRM;
+    if (avisoNome) avisoNome.classList.toggle('d-none', !doRM);
+    const aulas = document.getElementById('docenteAulas');
+    const avisoAulas = document.getElementById('docenteAulasAviso');
+    const pode = podeCadastrarAulas();
+    if (aulas) aulas.disabled = !pode;
+    if (avisoAulas) avisoAulas.classList.toggle('d-none', pode);
+}
+
 function abrirModalDocenteAvancado(id = null) {
     docenteEditandoId = id;
     
@@ -2326,7 +2340,8 @@ function abrirModalDocenteAvancado(id = null) {
         if (docente) {
             // Preencher dados básicos
             document.getElementById('docenteNome').value = docente.nome || '';
-            document.getElementById('docenteAulas').value = docente.aulas || 20;
+            document.getElementById('docenteAulas').value = docente.aulas;
+            definirCamposDoDocente(docente.origem === 'RM');
             
             // Preencher checkbox de status
             const docenteAtivoCheckbox = document.getElementById('docenteAtivo');
@@ -2343,7 +2358,8 @@ function abrirModalDocenteAvancado(id = null) {
     } else {
         // Novo docente - limpar tudo
         document.getElementById('docenteNome').value = '';
-        document.getElementById('docenteAulas').value = 20;
+        document.getElementById('docenteAulas').value = podeCadastrarAulas() ? 20 : 0;
+        definirCamposDoDocente(false);
         
         // Checkbox marcado por padrão para novos docentes
         const docenteAtivoCheckbox = document.getElementById('docenteAtivo');
@@ -2559,11 +2575,39 @@ window.removerCursoDocente = function(index) {
 // Função para salvar docente
 // NO app.js, NA FUNÇÃO salvarDocente, ADICIONE esta correção:
 
+/** Data local (AAAA-MM-DD). toISOString() usa UTC e "pulava" para o dia seguinte depois das 21h em Maceió. */
+function dataLocalISO(d = new Date()) {
+    const mes = String(d.getMonth() + 1).padStart(2, '0');
+    const dia = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${mes}-${dia}`;
+}
+
+/** Compara nomes sem diferenciar acento, maiúscula e espaços nas pontas. */
+function normalizarNomeTexto(texto) {
+    return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+
+/** O usuário atual pode alterar a hora/aula (quantidade de aulas) do docente? */
+function podeCadastrarAulas() {
+    const usuario = SistemaStorage.getUsuarioAtual();
+    if (!usuario) return false;
+    if (usuario.master) return true;
+    const perfil = SistemaStorage.getPerfilPorId(usuario.perfil_id);
+    return !!(perfil && perfil.permissoes && perfil.permissoes.cadastrar_aula);
+}
+
+/** Liga os balões de ajuda (ícone "i") que ainda não foram iniciados. */
+function iniciarBaloesDeAjuda() {
+    if (typeof bootstrap === 'undefined' || !bootstrap.Popover) return;
+    document.querySelectorAll('[data-bs-toggle="popover"]').forEach(el => bootstrap.Popover.getOrCreateInstance(el));
+}
+
 function salvarDocente() {
     console.log('Executando salvarDocente()...', { editando: docenteEditandoId });
     
     const nome = document.getElementById('docenteNome')?.value.trim();
-    const aulas = parseInt(document.getElementById('docenteAulas')?.value) || 20;
+    const aulasDigitadas = parseInt(document.getElementById('docenteAulas')?.value);
+    const aulas = Number.isNaN(aulasDigitadas) ? 20 : aulasDigitadas;
     const ativo = document.getElementById('docenteAtivo')?.checked;
     
     // VALIDAÇÃO BÁSICA
@@ -2574,18 +2618,33 @@ function salvarDocente() {
     
     // COLETAR DISCIPLINAS DOS CAMPOS DINÂMICOS
     const disciplinas = [];
+    let disciplinaJaExistente = null;
+    let cursoJaExistente = null;
     const disciplinaItens = document.querySelectorAll('#listaDisciplinasDocente .disciplina-item');
     disciplinaItens.forEach(item => {
         const select = item.querySelector('.disciplina-select');
         const input = item.querySelector('.nova-disciplina-input');
         
         if (select && select.value === 'nova_disciplina' && input && input.value.trim()) {
+            if (SistemaStorage.disciplinas.some(d => normalizarNomeTexto(d) === normalizarNomeTexto(input.value))) {
+                disciplinaJaExistente = input.value.trim();
+            }
             disciplinas.push(input.value.trim());
         } else if (select && select.value && select.value !== 'nova_disciplina') {
             disciplinas.push(select.value);
         }
     });
     
+    if (disciplinaJaExistente) {
+        alert(`❌ A disciplina "${disciplinaJaExistente}" já existe! Selecione-a na lista.`);
+        return;
+    }
+    const disciplinaRepetida = disciplinas.find((d, i) => disciplinas.findIndex(x => normalizarNomeTexto(x) === normalizarNomeTexto(d)) !== i);
+    if (disciplinaRepetida) {
+        alert(`❌ A disciplina "${disciplinaRepetida}" foi informada mais de uma vez!`);
+        return;
+    }
+
     if (disciplinas.length === 0) {
         alert('❌ O docente deve ter pelo menos uma disciplina!');
         return;
@@ -2599,12 +2658,25 @@ function salvarDocente() {
         const input = item.querySelector('.novo-curso-input');
         
         if (select && select.value === 'novo_curso' && input && input.value.trim()) {
+            if (SistemaStorage.cursos.some(c => normalizarNomeTexto(c) === normalizarNomeTexto(input.value))) {
+                cursoJaExistente = input.value.trim();
+            }
             cursos.push(input.value.trim());
         } else if (select && select.value && select.value !== 'novo_curso') {
             cursos.push(select.value);
         }
     });
     
+    if (cursoJaExistente) {
+        alert(`❌ O curso "${cursoJaExistente}" já existe! Selecione-o na lista.`);
+        return;
+    }
+    const cursoRepetido = cursos.find((c, i) => cursos.findIndex(x => normalizarNomeTexto(x) === normalizarNomeTexto(c)) !== i);
+    if (cursoRepetido) {
+        alert(`❌ O curso "${cursoRepetido}" foi informado mais de uma vez!`);
+        return;
+    }
+
     if (cursos.length === 0) {
         alert('❌ O docente deve ter pelo menos um curso!');
         return;
@@ -2686,7 +2758,7 @@ function abrirModalFalta() {
     if (form) {
         form.reset();
         // Data padrão = hoje
-        const hoje = new Date().toISOString().split('T')[0];
+        const hoje = dataLocalISO();
         const dataInput = document.getElementById('faltaData');
         if (dataInput) dataInput.value = hoje;
         
