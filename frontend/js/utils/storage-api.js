@@ -111,7 +111,7 @@ const SistemaStorage = (() => {
     const perfis = ler('/api/perfis', 'gerenciar_perfis', 'gerenciar_usuarios', 'editar_usuario');
     estado.perfis = (perfis ? perfis.perfis : []).map((p) => ({
       id: p.id, nome: p.nome, descricao: p.descricao || '', permissoes: p.permissoes || {},
-      editavel: true, predefinido: !!p.predefinido, master: false,
+      editavel: true, predefinido: !!p.predefinido, master: false, total_usuarios: p.total_usuarios,
     }));
     const usuarios = ler('/api/usuarios', 'gerenciar_usuarios');
     estado.usuarios = (usuarios ? usuarios.usuarios : []).map((u) => ({
@@ -244,6 +244,67 @@ const SistemaStorage = (() => {
   });
   const removerFalta = (id) => gravar(() => { enviar('DELETE', `/api/faltas/${id}`); return true; });
 
+  // ---------- usuários (o servidor gera a senha temporária) ----------
+  let senhaTemporariaPendente = null;
+  function guardarSenha(resposta) { senhaTemporariaPendente = resposta && resposta.senhaTemporaria ? resposta.senhaTemporaria : null; }
+
+  const adicionarUsuario = (d) => gravar(() => {
+    const r = enviar('POST', '/api/usuarios', { nome: d.nome, cpf: d.cpf, perfil_id: Number(d.perfil_id) });
+    guardarSenha(r);
+    if (d.ativo === false) enviar('PUT', `/api/usuarios/${r.usuario.id}`, { ativo: false });
+    return r.usuario.id;
+  });
+  const atualizarUsuario = (id, d) => gravar(() => {
+    const atual = estado.usuarios.find((u) => u.id === id) || {};
+    const corpo = {};
+    if (d.nome !== undefined && d.nome !== atual.nome) corpo.nome = d.nome;
+    if (d.cpf !== undefined && d.cpf !== atual.cpf) corpo.cpf = d.cpf;
+    if (d.perfil_id !== undefined && Number(d.perfil_id) !== atual.perfil_id) corpo.perfil_id = Number(d.perfil_id);
+    if (d.ativo !== undefined && d.ativo !== atual.ativo) corpo.ativo = d.ativo;
+    if (Object.keys(corpo).length > 0) enviar('PUT', `/api/usuarios/${id}`, corpo);
+    return true;
+  });
+  const removerUsuario = (id) => gravar(() => { enviar('DELETE', `/api/usuarios/${id}`); return true; });
+  const resetarSenhaUsuario = (id) => gravar(() => { guardarSenha(enviar('POST', `/api/usuarios/${id}/resetar-senha`, {})); return true; });
+
+  // ---------- perfis, catálogo de permissões e logs ----------
+  const adicionarPerfil = (d) => gravar(() => {
+    const corpo = { nome: d.nome };
+    if (d.descricao) corpo.descricao = d.descricao;
+    return enviar('POST', '/api/perfis', corpo).perfil.id; // perfil novo nasce sem permissões
+  });
+  const atualizarPerfil = (id, d) => gravar(() => {
+    const atual = estado.perfis.find((p) => p.id === id);
+    if (!atual) throw new Error('Perfil não encontrado. Atualize a página.');
+    const corpo = {};
+    if (!atual.predefinido) {
+      if (d.nome !== undefined && d.nome !== atual.nome) corpo.nome = d.nome;
+      if (d.descricao !== undefined && (d.descricao || '') !== (atual.descricao || '')) corpo.descricao = d.descricao;
+    }
+    if (d.permissoes) {
+      const mudancas = {};
+      for (const [chave, valor] of Object.entries(d.permissoes)) {
+        if (!!atual.permissoes[chave] !== !!valor) mudancas[chave] = !!valor;
+      }
+      if (Object.keys(mudancas).length > 0) corpo.permissoes = mudancas;
+    }
+    if (Object.keys(corpo).length > 0) enviar('PUT', `/api/perfis/${id}`, corpo);
+    return true;
+  });
+  const removerPerfil = (id) => gravar(() => { enviar('DELETE', `/api/perfis/${id}`); return true; });
+
+  let catalogoPermissoes = null;
+  const getCatalogoPermissoes = () => {
+    if (!catalogoPermissoes) catalogoPermissoes = pegar('/api/perfis/permissoes').grupos;
+    return catalogoPermissoes;
+  };
+  const buscarLogs = (filtros) => {
+    const consulta = new URLSearchParams();
+    Object.entries(filtros).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '') consulta.set(k, v); });
+    return pegar(`/api/logs?${consulta.toString()}`);
+  };
+  const getOpcoesLogs = () => pegar('/api/logs/opcoes');
+
   function tratarFalhaDeCarga(e) {
     if (e.status === 401 || e.codigo === 'TROCA_SENHA_OBRIGATORIA') {
       window.location.replace(PAGINA_DE_LOGIN);
@@ -321,14 +382,22 @@ const SistemaStorage = (() => {
     /** Mensagem do servidor para mostrar ao usuário (ou o texto padrão); consome o erro guardado. */
     mensagemDoErro(padrao) { const m = ultimoErro || padrao; ultimoErro = null; return m; },
 
-    // Usuários e perfis: pacote 4.
-    adicionarUsuario: naoConectado('adicionarUsuario'),
-    atualizarUsuario: naoConectado('atualizarUsuario'),
-    removerUsuario: naoConectado('removerUsuario'),
-    usuarioPodeSerExcluido: naoConectado('usuarioPodeSerExcluido'),
-    adicionarPerfil: naoConectado('adicionarPerfil'),
-    atualizarPerfil: naoConectado('atualizarPerfil'),
-    removerPerfil: naoConectado('removerPerfil'),
+    // Usuários (pacote 4A).
+    adicionarUsuario,
+    atualizarUsuario,
+    removerUsuario,
+    resetarSenhaUsuario,
+    usuarioPodeSerExcluido: () => true, // quem decide é o servidor (a recusa traz o motivo)
+    /** Senha temporária gerada pelo servidor (vale uma única leitura). */
+    consumirSenhaTemporaria() { const s = senhaTemporariaPendente; senhaTemporariaPendente = null; return s; },
+
+    // Perfis, catálogo de permissões e logs (pacote 4B).
+    adicionarPerfil,
+    atualizarPerfil,
+    removerPerfil,
+    getCatalogoPermissoes,
+    buscarLogs,
+    getOpcoesLogs,
   };
 })();
 

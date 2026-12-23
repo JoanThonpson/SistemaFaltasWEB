@@ -643,11 +643,17 @@
 
                         <!-- Aba Perfis -->
                         <div class="tab-pane fade" id="tabPerfis">
-                            <div class="alert alert-info">
-                                <i class="fas fa-info-circle me-2"></i>
-                                <strong>Perfis Pré-definidos:</strong> O sistema possui 4 perfis fixos. Você pode visualizar e ajustar as permissões de cada perfil.
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <div class="small text-muted">
+                                    <i class="fas fa-info-circle me-1"></i>
+                                    Perfis <strong>pré-definidos</strong> não podem ser renomeados nem excluídos, mas as permissões deles podem ser editadas.
+                                    Perfis <strong>personalizados</strong> começam sem nenhuma permissão.
+                                </div>
+                                <button type="button" class="btn btn-success btn-sm" id="novoPerfilBtn" onclick="abrirModalPerfil()" style="display: none;">
+                                    <i class="fas fa-plus me-1"></i>Novo perfil
+                                </button>
                             </div>
-    
+
                             <div class="list-group" id="listaPerfis" 
                              style="max-height: 500px; overflow-y: auto;">
                                 <!-- Lista será preenchida via JavaScript -->
@@ -709,7 +715,6 @@
                                             <label class="form-label">Período:</label>
                                             <select id="filtroLogPeriodo" class="form-select">
                                                 <option value="hoje">Hoje</option>
-                                                <option value="ontem">Ontem</option>
                                                 <option value="ontem">Ontem</option>
                                                 <option value="30dias">Últimos 30 dias</option>
                                                 <option value="todos">Todo o período</option>
@@ -1072,7 +1077,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="btn btn-primary" id="salvarPerfilBtn">Salvar</button>
+                <button type="button" class="btn btn-primary" id="salvarPerfilBtn" onclick="salvarPerfil()">Salvar</button>
             </div>
         </div>
     </div>

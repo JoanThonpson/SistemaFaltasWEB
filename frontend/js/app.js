@@ -365,7 +365,7 @@ function salvarPermissoes() {
         
         // Se o usuário atual tiver este perfil, aplicar novas permissões
         const usuarioAtual = SistemaStorage.getUsuarioAtual();
-        if (usuarioAtual && usuarioAtual.perfil_id === perfilEditandoId) {
+        if (usuarioAtual && (usuarioAtual.perfil_id === perfilEditandoId || usuarioAtual.perfil_id === 'atual')) {
             aplicarPermissoesInterface();
         }
         
@@ -1046,10 +1046,7 @@ function salvarUsuario() {
         }
     } else {
         // Se não tem senha e é novo usuário, pode definir uma padrão?
-        if (!usuarioId) {
-            alert('❌ Digite uma senha para o novo usuário!');
-            return;
-        }
+        
         // Se é edição e não preencheu senha, mantém a atual
     }
     
@@ -1096,6 +1093,12 @@ function salvarUsuario() {
         
         // ATUALIZAR LISTA DE USUÁRIOS
         carregarListaUsuarios();
+        
+        if (!usuarioId) {
+            const senhaNova = SistemaStorage.consumirSenhaTemporaria();
+            setTimeout(() => mostrarSenhaTemporaria(nome, senhaNova), 400);
+            return;
+        }
         
         alert(mensagem);
     } else {
@@ -1305,6 +1308,118 @@ window.excluirUsuario = function(id) {
 };
 
 /// ========== FUNÇÃO ABRIR MODAL USUÁRIO ==========
+/** O servidor gera a senha temporária: o formulário não pede senha nem e-mail. */
+function ajustarFormularioUsuario(id) {
+    ['usuarioSenha', 'usuarioConfirmarSenha', 'usuarioEmail'].forEach(campo => {
+        const el = document.getElementById(campo);
+        if (el && el.parentElement) {
+            // esconde o bloco do campo (rótulo + caixa)
+            (el.closest('.col-md-6, .mb-3, .col-12') || el.parentElement).style.display = 'none';
+        }
+    });
+    const forcar = document.getElementById('forcarTrocaContainer');
+    if (forcar) forcar.style.display = 'none';
+    const gerada = document.getElementById('senhaGeradaContainer');
+    if (gerada) gerada.style.display = 'none';
+
+    let aviso = document.getElementById('usuarioSenhaAviso');
+    if (!aviso) {
+        aviso = document.createElement('div');
+        aviso.id = 'usuarioSenhaAviso';
+        aviso.className = 'alert alert-info small mt-3 mb-0';
+        document.getElementById('usuarioForm').appendChild(aviso);
+    }
+    aviso.innerHTML = id
+        ? '<i class="fas fa-key me-1"></i>Para trocar a senha, use <strong>Redefinir senha</strong>: o sistema gera uma senha temporária.'
+        : '<i class="fas fa-key me-1"></i>Ao salvar, o sistema gera uma <strong>senha temporária</strong> e mostra uma única vez. A pessoa deverá trocá-la no primeiro acesso.';
+
+    const botao = document.getElementById('gerarSenhaBtn');
+    if (botao) {
+        if (id) {
+            botao.style.display = 'inline-block';
+            botao.innerHTML = '<i class="fas fa-key me-1"></i>Redefinir senha';
+            botao.onclick = () => redefinirSenhaUsuario(id);
+        } else {
+            botao.style.display = 'none';
+        }
+    }
+}
+
+/** Gera uma nova senha temporária para o usuário (permissão: Redefinir senhas). */
+window.redefinirSenhaUsuario = function(id) {
+    if (!temPermissao('resetar_senhas')) {
+        alert('❌ Você não tem permissão para redefinir senhas!');
+        return;
+    }
+    const usuario = SistemaStorage.getUsuarioPorId(id);
+    if (!usuario) {
+        alert('❌ Usuário não encontrado!');
+        return;
+    }
+    if (!confirm(`Gerar uma nova senha temporária para "${usuario.nome}"?\n\nA senha atual deixa de valer e a pessoa terá que criar outra no próximo acesso.`)) return;
+    if (SistemaStorage.resetarSenhaUsuario(id)) {
+        carregarListaUsuarios();
+        mostrarSenhaTemporaria(usuario.nome, SistemaStorage.consumirSenhaTemporaria());
+    } else {
+        alert('❌ ' + SistemaStorage.mensagemDoErro('Erro ao redefinir a senha.'));
+    }
+};
+
+/** Janela que mostra a senha temporária uma única vez, com botão de copiar. */
+function mostrarSenhaTemporaria(nome, senha) {
+    if (!senha) {
+        alert('✅ Concluído, mas a senha temporária não foi recebida. Use "Redefinir senha" para gerar outra.');
+        return;
+    }
+    let janela = document.getElementById('senhaTemporariaModal');
+    if (!janela) {
+        janela = document.createElement('div');
+        janela.className = 'modal fade';
+        janela.id = 'senhaTemporariaModal';
+        janela.tabIndex = -1;
+        janela.setAttribute('data-bs-backdrop', 'static');
+        janela.innerHTML = `
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header bg-warning">
+                        <h5 class="modal-title"><i class="fas fa-key me-2"></i>Senha temporária</h5>
+                    </div>
+                    <div class="modal-body">
+                        <p class="mb-2">Usuário: <strong id="senhaTemporariaNome"></strong></p>
+                        <div class="input-group mb-3">
+                            <input type="text" id="senhaTemporariaValor" class="form-control font-monospace fs-5" readonly>
+                            <button type="button" id="senhaTemporariaCopiar" class="btn btn-outline-secondary"><i class="fas fa-copy me-1"></i>Copiar</button>
+                        </div>
+                        <div class="alert alert-danger small mb-0">
+                            <i class="fas fa-exclamation-triangle me-1"></i>
+                            <strong>Copie agora:</strong> esta senha <strong>não será mostrada de novo</strong>.
+                            Envie-a à pessoa (por e-mail); no primeiro acesso ela será obrigada a criar uma nova senha.
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Já copiei</button>
+                    </div>
+                </div>
+            </div>`;
+        document.body.appendChild(janela);
+    }
+    janela.querySelector('#senhaTemporariaNome').textContent = nome;
+    const campo = janela.querySelector('#senhaTemporariaValor');
+    campo.value = senha;
+    janela.querySelector('#senhaTemporariaCopiar').onclick = () => {
+        campo.select();
+        const concluir = () => { janela.querySelector('#senhaTemporariaCopiar').innerHTML = '<i class="fas fa-check me-1"></i>Copiado'; };
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(senha).then(concluir, () => { document.execCommand('copy'); concluir(); });
+        } else {
+            document.execCommand('copy'); // endereço sem HTTPS: usa o método antigo
+            concluir();
+        }
+    };
+    janela.querySelector('#senhaTemporariaCopiar').innerHTML = '<i class="fas fa-copy me-1"></i>Copiar';
+    bootstrap.Modal.getOrCreateInstance(janela).show();
+}
+
 function abrirModalUsuario(id = null) {
     usuarioEditandoId = id;
     
@@ -1339,7 +1454,7 @@ function abrirModalUsuario(id = null) {
         usuarioPerfil.innerHTML = '<option value="">Selecione um perfil</option>';
         
         SistemaStorage.perfis
-            .filter(p => p.predefinido && p.nome !== 'Master')
+            .filter(p => p.nome !== 'Master')
             .forEach(perfil => {
                 const option = document.createElement('option');
                 option.value = perfil.id;
@@ -1440,6 +1555,8 @@ function abrirModalUsuario(id = null) {
     }
     
     // Mostrar modal
+    ajustarFormularioUsuario(id);
+
     const modalElement = document.getElementById('addUsuarioModal');
     if (modalElement) {
         const modal = new bootstrap.Modal(modalElement);
@@ -1462,7 +1579,7 @@ window.carregarListaUsuarios = function() {
     lista.innerHTML = '';
     
     // VERIFICAR DIRETAMENTE DO LOCALSTORAGE
-    const usuariosStorage = localStorage.getItem('sistema_faltas_usuarios');
+    const usuariosStorage = null; // a lista agora vem do servidor
     console.log('📝 [DEBUG] Usuários no localStorage:', usuariosStorage ? JSON.parse(usuariosStorage).length : 0);
     
     // USAR TODOS OS USUÁRIOS (FILTRAR APENAS O MASTER SE QUISER)
@@ -1514,11 +1631,15 @@ window.carregarListaUsuarios = function() {
                     </div>
                 </div>
                 <div class="small text-muted mt-2">
-                    <i class="fas fa-calendar me-1"></i> Cadastrado em: ${usuario.data_cadastro}
+                    <i class="fas fa-calendar me-1"></i> Cadastrado em: ${usuario.data_cadastro ? new Date(usuario.data_cadastro).toLocaleDateString('pt-BR') : '-'}${usuario.deve_trocar_senha ? ' <span class="badge bg-warning text-dark ms-1">senha temporária</span>' : ''}
                     ${usuario.ultimo_login ? `<br><i class="fas fa-sign-in-alt me-1"></i> Último login: ${new Date(usuario.ultimo_login).toLocaleString('pt-BR')}` : ''}
                 </div>
             </div>
             <div class="btn-group ms-3" role="group">
+                <button class="btn btn-secondary btn-sm me-1" onclick="redefinirSenhaUsuario(${usuario.id})" title="Redefinir senha"
+                        ${!temPermissao('resetar_senhas') ? 'disabled' : ''}>
+                    <i class="fas fa-key"></i>
+                </button>
                 <button class="btn btn-warning btn-sm me-1" onclick="editarUsuario(${usuario.id})"
                         ${!temPermissao('editar_usuario') ? 'disabled' : ''}>
                     <i class="fas fa-edit"></i>
@@ -3506,57 +3627,89 @@ function atualizarSelectsCursos() {
 }
 
 // ========== FUNÇÕES PARA CONFIGURAÇÕES ==========
+/** Escapa texto vindo do servidor antes de colocá-lo em innerHTML. */
+function escaparHtml(texto) {
+    return String(texto === null || texto === undefined ? '' : texto)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+/** Transforma o JSON guardado no log em uma frase legível. */
+function formatarDetalhesLog(texto) {
+    if (!texto) return '';
+    let objeto;
+    try { objeto = JSON.parse(texto); } catch (e) { return String(texto); }
+    if (objeto === null || typeof objeto !== 'object') return String(objeto);
+    const rotulo = chave => chave.replace(/_/g, ' ');
+    const valorTexto = valor => {
+        if (valor === null || valor === undefined) return '—';
+        if (typeof valor === 'boolean') return valor ? 'sim' : 'não';
+        if (Array.isArray(valor)) return valor.length ? valor.map(valorTexto).join(', ') : '—';
+        if (typeof valor === 'object') {
+            if ('de' in valor && 'para' in valor) return `${valorTexto(valor.de)} → ${valorTexto(valor.para)}`;
+            if ('adicionados' in valor || 'removidos' in valor) {
+                return `+${(valor.adicionados || []).length} / −${(valor.removidos || []).length}`;
+            }
+            return Object.entries(valor).map(([k, v]) => `${rotulo(k)}: ${valorTexto(v)}`).join('; ');
+        }
+        return String(valor);
+    };
+    return Object.entries(objeto).map(([k, v]) => `${rotulo(k)}: ${valorTexto(v)}`).join(' | ');
+}
+
 function carregarLogs() {
     const tabela = document.getElementById('tabelaLogs');
     const contador = document.getElementById('contadorLogs');
     if (!tabela) return;
-    
-    tabela.innerHTML = '';
-    
-    // Obter filtros
-    const filtroUsuario = document.getElementById('filtroLogUsuario')?.value || '';
-    const filtroPerfil = document.getElementById('filtroLogPerfil')?.value || '';
-    const filtroModulo = document.getElementById('filtroLogModulo')?.value || '';
-    const filtroPeriodo = document.getElementById('filtroLogPeriodo')?.value || '30dias';
-    
-    // Aplicar filtros
-    let logsFiltrados = [...SistemaStorage.logs];
-    
-    // Filtrar por período
-    if (filtroPeriodo !== 'todos') {
-        const hoje = new Date();
-        let dataLimite = new Date();
-        
-        switch(filtroPeriodo) {
-            case 'hoje':
-                dataLimite.setHours(0, 0, 0, 0);
-                break;
-            case 'ontem':
-                dataLimite.setDate(hoje.getDate() - 1);
-                dataLimite.setHours(0, 0, 0, 0);
-                break;
-            case '30dias':
-                dataLimite.setDate(hoje.getDate() - 30);
-                break;
+
+    const selUsuario = document.getElementById('filtroLogUsuario');
+    const selModulo = document.getElementById('filtroLogModulo');
+    const selPerfil = document.getElementById('filtroLogPerfil');
+    const usuarioEscolhido = selUsuario ? selUsuario.value : '';
+    const moduloEscolhido = selModulo ? selModulo.value : '';
+    const perfilEscolhido = selPerfil ? selPerfil.value : '';
+
+    // Opções dos filtros: somente o que existe de fato no registro do servidor
+    try {
+        const opcoes = SistemaStorage.getOpcoesLogs();
+        if (selUsuario) {
+            selUsuario.innerHTML = '<option value="">Todos os usuários</option>' +
+                opcoes.usuarios.filter(u => u.id !== null).map(u => `<option value="${u.id}">${escaparHtml(u.nome)}</option>`).join('');
+            selUsuario.value = usuarioEscolhido;
         }
-        
-        logsFiltrados = logsFiltrados.filter(log => {
-            const dataLog = new Date(log.data);
-            return dataLog >= dataLimite;
-        });
+        if (selModulo) {
+            selModulo.innerHTML = '<option value="">Todos os módulos</option>' +
+                opcoes.modulos.map(m => `<option value="${escaparHtml(m)}">${escaparHtml(m)}</option>`).join('');
+            selModulo.value = moduloEscolhido;
+        }
+        if (selPerfil) {
+            const nomesPerfis = new Set(['Master', ...SistemaStorage.perfis.map(p => p.nome)]);
+            selPerfil.innerHTML = '<option value="">Todos os perfis</option>' +
+                [...nomesPerfis].map(n => `<option value="${escaparHtml(n)}">${escaparHtml(n)}</option>`).join('');
+            selPerfil.value = perfilEscolhido;
+        }
+    } catch (erro) { /* sem permissão: a consulta abaixo mostra o motivo */ }
+
+    // Período (datas locais)
+    const periodo = (document.getElementById('filtroLogPeriodo') || {}).value || '30dias';
+    const hoje = new Date();
+    const diasAtras = n => { const d = new Date(hoje); d.setDate(d.getDate() - n); return dataLocalISO(d); };
+    const filtros = { usuario_id: selUsuario ? selUsuario.value : '', modulo: selModulo ? selModulo.value : '', porPagina: 200 };
+    if (periodo === 'hoje') { filtros.de = dataLocalISO(hoje); filtros.ate = dataLocalISO(hoje); }
+    else if (periodo === 'ontem') { filtros.de = diasAtras(1); filtros.ate = diasAtras(1); }
+    else if (periodo === '30dias') { filtros.de = diasAtras(30); }
+    else { filtros.de = '2000-01-01'; }
+
+    let resposta;
+    try {
+        resposta = SistemaStorage.buscarLogs(filtros);
+    } catch (erro) {
+        tabela.innerHTML = `<tr><td colspan="7" class="text-center text-danger py-4">${escaparHtml(erro.message)}</td></tr>`;
+        if (contador) contador.textContent = '0';
+        return;
     }
-    
-    // Filtrar por perfil
-    if (filtroPerfil) {
-        logsFiltrados = logsFiltrados.filter(log => log.usuario_perfil === filtroPerfil);
-    }
-    
-    // Filtrar por módulo
-    if (filtroModulo) {
-        logsFiltrados = logsFiltrados.filter(log => log.modulo === filtroModulo);
-    }
-    
-    if (logsFiltrados.length === 0) {
+
+    const itens = perfilEscolhido ? resposta.itens.filter(l => l.perfil_nome === perfilEscolhido) : resposta.itens;
+    if (itens.length === 0) {
         tabela.innerHTML = `
             <tr>
                 <td colspan="7" class="text-center text-muted py-4">
@@ -3564,32 +3717,30 @@ function carregarLogs() {
                     <p class="mb-0">Nenhum registro encontrado</p>
                     <small>Ajuste os filtros para ver mais registros</small>
                 </td>
-            </tr>
-        `;
+            </tr>`;
         if (contador) contador.textContent = '0';
         return;
     }
-    
-    // Mostrar logs (limitado a 100 para performance)
-    const logsLimitados = logsFiltrados.slice(0, 100);
-    
-    logsLimitados.forEach(log => {
+
+    tabela.innerHTML = '';
+    itens.forEach(log => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td>${log.data}</td>
-            <td>${log.usuario_nome}</td>
-            <td><span class="badge bg-info">${log.usuario_perfil}</span></td>
-            <td>${log.modulo}</td>
-            <td><span class="badge bg-secondary">${log.acao}</span></td>
-            <td><small class="text-muted">${log.detalhes}</small></td>
-            <td><code>${log.ip}</code></td>
-        `;
+            <td>${escaparHtml(new Date(log.criado_em).toLocaleString('pt-BR'))}</td>
+            <td>${escaparHtml(log.usuario_nome || '—')}</td>
+            <td><span class="badge bg-info">${escaparHtml(log.perfil_nome || '—')}</span></td>
+            <td>${escaparHtml(log.modulo || '—')}</td>
+            <td><span class="badge bg-secondary">${escaparHtml(log.acao)}</span></td>
+            <td><small class="text-muted">${escaparHtml(formatarDetalhesLog(log.detalhes))}</small></td>
+            <td><code>${escaparHtml(log.ip || '')}</code></td>`;
         tabela.appendChild(tr);
     });
-    
-    if (contador) {
-        contador.textContent = logsLimitados.length;
+    if (resposta.total > resposta.itens.length) {
+        const aviso = document.createElement('tr');
+        aviso.innerHTML = `<td colspan="7" class="text-center text-muted small py-2">Mostrando os ${resposta.itens.length} registros mais recentes de ${resposta.total}. Refine os filtros para ver os demais.</td>`;
+        tabela.appendChild(aviso);
     }
+    if (contador) contador.textContent = itens.length;
 }
 
 // ========== FUNÇÕES PARA ABRIR MODAIS (GLOBAIS) ==========
@@ -3612,6 +3763,9 @@ function abrirModalPerfil(id = null) {
     
     // Resetar formulário
     if (perfilForm) perfilForm.reset();
+    perfilEditandoId = id; // cadastro novo = null (evita editar o perfil errado)
+    const blocoPermissoes = document.getElementById('accordionPermissoes');
+    if (blocoPermissoes) blocoPermissoes.style.display = 'none'; // as permissões se definem depois, em "Editar permissões"
     
     // Se for edição, carregar dados
     if (id) {
@@ -3667,7 +3821,6 @@ function salvarPerfil() {
     const dadosPerfil = {
         nome: nome,
         descricao: descricao,
-        permissoes: permissoes,
         editavel: true
     };
     
@@ -3708,59 +3861,50 @@ function salvarPerfil() {
 function carregarListaPerfis() {
     const lista = document.getElementById('listaPerfis');
     if (!lista) return;
-    
     lista.innerHTML = '';
-    
-    // APENAS OS 4 PERFIS PRÉ-DEFINIDOS
-    const perfis = SistemaStorage.perfis.filter(p => p.predefinido);
-    
-    // Ordenar: Master, Gestor, Operador, Supervisor
-    const ordemPerfis = ['Master', 'Gestor', 'Operador', 'Supervisor'];
-    const perfisOrdenados = [...perfis].sort((a, b) => 
-        ordemPerfis.indexOf(a.nome) - ordemPerfis.indexOf(b.nome)
-    );
-    
-    perfisOrdenados.forEach(perfil => {
-        const emUso = SistemaStorage.usuarios.some(u => u.perfil_id === perfil.id);
-        const usuariosComPerfil = SistemaStorage.usuarios.filter(u => u.perfil_id === perfil.id).length;
-        const podeEditar = perfil.editavel && temPermissao('gerenciar_perfis');
-        
+
+    const podeGerenciar = temPermissao('gerenciar_perfis');
+    const botaoNovo = document.getElementById('novoPerfilBtn');
+    if (botaoNovo) botaoNovo.style.display = podeGerenciar ? 'inline-block' : 'none';
+
+    SistemaStorage.perfis.forEach(perfil => {
+        const qtd = perfil.total_usuarios !== undefined
+            ? perfil.total_usuarios
+            : SistemaStorage.usuarios.filter(u => u.perfil_id === perfil.id).length;
         const item = document.createElement('div');
         item.className = 'list-group-item';
         item.innerHTML = `
             <div class="d-flex justify-content-between align-items-start">
                 <div class="flex-grow-1">
                     <h6 class="mb-1">
-                        <i class="fas fa-user-shield me-2 ${perfil.nome === 'Master' ? 'text-danger' : 'text-primary'}"></i>
-                        <strong>${perfil.nome}</strong>
-                        ${perfil.nome === 'Master' ? 
-                            '<span class="badge bg-danger ms-2">Não editável</span>' : 
-                            '<span class="badge bg-success ms-2">Editável</span>'}
+                        <i class="fas fa-user-shield me-2 text-primary"></i>
+                        <strong>${escaparHtml(perfil.nome)}</strong>
+                        ${perfil.predefinido
+                            ? '<span class="badge bg-info ms-2">Perfil pré-definido</span>'
+                            : '<span class="badge bg-primary ms-2">Personalizado</span>'}
                     </h6>
-                    <div class="small text-muted mb-2">
-                        ${perfil.descricao || 'Sem descrição'}
-                    </div>
+                    <div class="small text-muted mb-2">${escaparHtml(perfil.descricao || 'Sem descrição')}</div>
                     <div class="small">
-                        <span class="badge bg-info">Perfil Pré-definido</span>
-                        <span class="badge ${emUso ? 'bg-success' : 'bg-secondary'} ms-2">
-                            ${usuariosComPerfil} usuário(s)
-                        </span>
+                        <span class="badge ${qtd > 0 ? 'bg-success' : 'bg-secondary'}">${qtd} usuário(s)</span>
                     </div>
                 </div>
                 <div class="btn-group">
-                    <button class="btn btn-sm btn-outline-primary me-1" onclick="visualizarDetalhesPerfil(${perfil.id})"
-                            title="Visualizar permissões">
+                    <button class="btn btn-sm btn-outline-primary me-1" onclick="visualizarDetalhesPerfil(${perfil.id})" title="Visualizar permissões">
                         <i class="fas fa-eye"></i>
                     </button>
-                    ${podeEditar ? `
-                    <button class="btn btn-sm btn-outline-warning" onclick="editarPermissoesPerfil(${perfil.id})"
-                            title="Editar permissões">
+                    ${podeGerenciar ? `
+                    <button class="btn btn-sm btn-outline-warning me-1" onclick="editarPermissoesPerfil(${perfil.id})" title="Editar permissões">
                         <i class="fas fa-edit"></i>
+                    </button>` : ''}
+                    ${podeGerenciar && !perfil.predefinido ? `
+                    <button class="btn btn-sm btn-outline-secondary me-1" onclick="editarPerfil(${perfil.id})" title="Renomear / descrição">
+                        <i class="fas fa-pen"></i>
                     </button>
-                    ` : ''}
+                    <button class="btn btn-sm btn-outline-danger" onclick="excluirPerfil(${perfil.id})" title="${qtd > 0 ? 'Há usuários com este perfil' : 'Excluir perfil'}" ${qtd > 0 ? 'disabled' : ''}>
+                        <i class="fas fa-trash"></i>
+                    </button>` : ''}
                 </div>
-            </div>
-        `;
+            </div>`;
         lista.appendChild(item);
     });
 }
@@ -3896,38 +4040,13 @@ window.visualizarDetalhesPerfil = function(perfilId) {
     
     // Criar descrição das permissões baseado no nome do perfil
     let permissoesHTML = '';
-    
-    if (perfil.nome === 'Master') {
-        permissoesHTML = `
-            <div class="alert alert-success">
-                <i class="fas fa-crown me-2"></i>
-                <strong>Permissões Completas:</strong> Acesso total a todo o sistema
-            </div>
-        `;
-    } else if (perfil.nome === 'Gestor') {
-        permissoesHTML = `
-            <div class="alert alert-info">
-                <i class="fas fa-user-tie me-2"></i>
-                <strong>Permissões de Gestão:</strong> Pode fazer tudo exceto alterar configurações do Master
-            </div>
-        `;
-    } else if (perfil.nome === 'Operador') {
-        permissoesHTML = `
-            <div class="alert alert-warning">
-                <i class="fas fa-user-edit me-2"></i>
-                <strong>Permissões Limitadas:</strong> Pode visualizar tudo, editar docentes, mas não excluir
-            </div>
-        `;
-    } else if (perfil.nome === 'Supervisor') {
-        permissoesHTML = `
-            <div class="alert alert-secondary">
-                <i class="fas fa-chart-line me-2"></i>
-                <strong>Permissões de Visualização:</strong> Apenas visualização e geração de relatórios
-            </div>
-        `;
-    }
-    
-    // Usuários com este perfil
+    const concedidas = SistemaStorage.getCatalogoPermissoes()
+        .map(g => ({ titulo: g.titulo, itens: g.permissoes.filter(p => perfil.permissoes && perfil.permissoes[p.chave]) }))
+        .filter(g => g.itens.length > 0);
+    permissoesHTML = concedidas.length === 0
+        ? '<div class="alert alert-secondary">Este perfil ainda não tem nenhuma permissão.</div>'
+        : concedidas.map(g => `<h6 class="mt-2 mb-1">${escaparHtml(g.titulo)}</h6><ul class="small mb-2">${g.itens.map(p => `<li>${escaparHtml(p.rotulo)}</li>`).join('')}</ul>`).join('');
+
     const usuariosComPerfil = SistemaStorage.usuarios.filter(u => u.perfil_id === perfilId);
     let usuariosHTML = '';
     
@@ -4257,54 +4376,10 @@ function criarCheckboxesPermissoes(perfil) {
     console.log('Criando checkboxes para perfil:', perfil.nome);
     
     // Estrutura de permissões organizada por módulos
-    const modulos = [
-        {
-            nome: 'CONTROLE DE FALTAS',
-            permissoes: [
-                { id: 'ver_faltas', label: 'Visualizar faltas' },
-                { id: 'registrar_falta', label: 'Registrar nova falta' },
-                { id: 'editar_falta', label: 'Editar falta' },
-                { id: 'excluir_falta', label: 'Excluir faltas' }
-            ]
-        },
-        {
-            nome: 'DADOS DO DOCENTE',
-            permissoes: [
-                { id: 'ver_docentes', label: 'Visualizar docentes' },
-                { id: 'cadastrar_docente', label: 'Cadastrar novo docente' },
-                { id: 'editar_docente', label: 'Editar docente' },
-                { id: 'excluir_docente', label: 'Excluir docentes' }
-            ]
-        },
-        {
-            nome: 'JUSTIFICATIVAS',
-            permissoes: [
-                { id: 'ver_justificativas', label: 'Visualizar justificativas' },
-                { id: 'gerenciar_justificativas', label: 'Cadastrar/editar justificativas' }
-            ]
-        },
-        {
-            nome: 'RELATÓRIOS E ESTATÍSTICAS',
-            permissoes: [
-                { id: 'ver_relatorios', label: 'Visualizar relatórios' },
-                { id: 'gerar_relatorio_pdf', label: 'Gerar relatório PDF' }
-            ]
-        },
-        {
-            nome: 'CONFIGURAÇÕES',
-            permissoes: [
-                { id: 'acessar_configuracoes', label: 'Acessar configurações' },
-                { id: 'gerenciar_disciplinas', label: 'Gerenciar disciplinas' },
-                { id: 'gerenciar_cursos', label: 'Gerenciar cursos' },
-                { id: 'gerenciar_justificativas', label: 'Gerenciar justificativas' },
-                { id: 'gerenciar_usuarios', label: 'Gerenciar usuários' },
-                { id: 'editar_usuario', label: 'Editar usuário' },
-                { id: 'resetar_senhas', label: 'Resetar senhas' },
-                { id: 'visualizar_logs', label: 'Visualizar logs' },
-                { id: 'gerenciar_perfis', label: 'Gerenciar perfis' }
-            ]
-        }
-    ];
+    const modulos = SistemaStorage.getCatalogoPermissoes().map(grupo => ({
+        nome: grupo.titulo.toUpperCase(),
+        permissoes: grupo.permissoes.map(p => ({ id: p.chave, label: p.rotulo }))
+    }));
     
     let html = '';
     
@@ -4429,7 +4504,7 @@ function salvarPermissoes() {
         
         // Se o usuário atual tiver este perfil, aplicar novas permissões
         const usuarioAtual = SistemaStorage.getUsuarioAtual();
-        if (usuarioAtual && usuarioAtual.perfil_id === perfilEditandoId) {
+        if (usuarioAtual && (usuarioAtual.perfil_id === perfilEditandoId || usuarioAtual.perfil_id === 'atual')) {
             aplicarPermissoesInterface();
         }
         
