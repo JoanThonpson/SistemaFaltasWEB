@@ -274,8 +274,8 @@ async function salvarNovaSenha() {
     try {
         await Api.post('/api/auth/trocar-senha', { senhaAtual: _senhaTemporaria, novaSenha: nova });
         _senhaTemporaria = null;
-        alert('✅ Senha alterada com sucesso!');
-        window.location.href = 'sistema.html'; // a sessão continua válida
+        mostrarAviso('✅ Senha alterada com sucesso!');
+        setTimeout(() => { window.location.href = 'sistema.html'; }, 1200); // a sessão continua válida
     } catch (e) {
         alert('❌ ' + Api.texto(e));
     }

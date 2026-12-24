@@ -8,19 +8,21 @@
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%93%8B%3C/text%3E%3C/svg%3E">
 
     <!-- Bootstrap CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
     <!-- Font Awesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
     <!-- CSS do Sistema -->
     <link rel="stylesheet" href="css/styles.css">
     <!-- CSS dos Modais -->
     <link rel="stylesheet" href="css/modais.css">
     
     <!-- Bibliotecas para relatórios -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
     <!-- CSS inline do monolítico (para manter aparência idêntica) -->
     <style>
+        .origem-bolinha { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+        .origem-rm { background: #0d6efd; }
+        .origem-sistema { background: #198754; }
         .hidden { display: none !important; }
         .badge-justificada { background-color: #28a745 !important; }
         .badge-falta { background-color: #dc3545 !important; }
@@ -211,7 +213,7 @@
                                 <table class="table table-striped text-center align-middle">
                                     <thead class="table-dark text-center">
                                         <tr>
-                                            <th>ID <i class="fas fa-info-circle text-info" role="button" tabindex="0" data-bs-toggle="popover" data-bs-trigger="hover focus click" data-bs-placement="bottom" data-bs-content="Docentes do RM mostram o CODPROF (código do RM). Docentes cadastrados no sistema mostram o ID interno."></i></th>
+                                            <th>ID <i class="fas fa-info-circle text-info" role="button" tabindex="0" data-bs-toggle="popover" data-bs-trigger="hover focus click" data-bs-placement="bottom" data-bs-content="Bolinha azul: docente do RM (mostra o CODPROF, o código do RM). Bolinha verde: docente cadastrado no sistema (mostra o ID interno)."></i></th>
                                             <th>Nome</th>
                                             <th>Disciplina(s)</th>
                                             <th>Curso(s)</th>
@@ -827,7 +829,8 @@
     </div>
 
     <!-- Bootstrap JS e nossos scripts DEVEM estar AQUI, NO FINAL DO BODY -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script src="js/utils/dialogos.js"></script>
     
     <!-- JavaScript do Sistema - ORDEM CORRETA -->
     <script src="js/utils/api.js"></script>

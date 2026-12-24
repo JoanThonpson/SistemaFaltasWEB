@@ -218,9 +218,9 @@ function verificarAutenticacao() {
         
         userInfo.innerHTML = `
             <i class="fas fa-user-circle me-1"></i>
-            <strong>${usuario.nome}</strong>
+            <strong>${escaparHtml(usuario.nome)}</strong>
             <span class="badge ${usuario.master ? 'bg-warning' : 'bg-primary'} ms-2">
-                ${perfilNome}
+                ${escaparHtml(perfilNome)}
             </span>
         `;
     }
@@ -328,7 +328,7 @@ window.limparTodosModulo = function(modulo) {
 };
 
 // Função para salvar as permissões
-function salvarPermissoes() {
+async function salvarPermissoes() {
     if (!perfilEditandoId) {
         alert('❌ Erro: ID do perfil não encontrado!');
         return;
@@ -350,7 +350,7 @@ function salvarPermissoes() {
     });
     
     // Confirmar com o usuário
-    if (!confirm(`Deseja salvar as novas permissões para o perfil "${perfil.nome}"?`)) {
+    if (!await confirmarAcao(`Deseja salvar as novas permissões para o perfil "${perfil.nome}"?`)) {
         return;
     }
     
@@ -671,8 +671,8 @@ window.editarDocente = function(id) {
     }, 'Você não tem permissão para editar docentes!');
 };
 
-window.excluirDocente = function(id) {
-    verificarPermissaoExecucao('excluir_docente', function() {
+window.excluirDocente = async function(id) {
+    verificarPermissaoExecucao('excluir_docente', async function() {
         const docente = SistemaStorage.getDocentePorId(id);
         if (!docente) return;
         
@@ -682,7 +682,7 @@ window.excluirDocente = function(id) {
             return;
         }
         
-        if (confirm(`Tem certeza que deseja excluir o docente "${docente.nome}"?`)) {
+        if (await confirmarAcao(`Tem certeza que deseja excluir o docente "${docente.nome}"?`)) {
             if (SistemaStorage.removerDocente(id)) {
                 atualizarTabelaDocentes();
                 atualizarTabelaFaltas();
@@ -789,9 +789,9 @@ function validarDocenteSelecionado(docenteId) {
     return temDisciplinas && temCursos;
 }
 
-window.excluirFalta = function(id) {
-    verificarPermissaoExecucao('excluir_falta', function() {
-        if (confirm('Tem certeza que deseja excluir este registro de falta?')) {
+window.excluirFalta = async function(id) {
+    verificarPermissaoExecucao('excluir_falta', async function() {
+        if (await confirmarAcao('Tem certeza que deseja excluir este registro de falta?')) {
             if (SistemaStorage.removerFalta(id)) {
                 atualizarTabelaFaltas();
                 atualizarEstatisticasCompletas();
@@ -1282,7 +1282,7 @@ window.editarUsuario = function(id) {
     }
 };
 
-window.excluirUsuario = function(id) {
+window.excluirUsuario = async function(id) {
     if (!temPermissao('gerenciar_usuarios')) {
         alert('❌ Você não tem permissão para excluir usuários!');
         return;
@@ -1297,7 +1297,7 @@ window.excluirUsuario = function(id) {
         return;
     }
     
-    if (confirm(`Tem certeza que deseja excluir o usuário "${usuario.nome}"?\n\nCPF: ${usuario.cpf}\n\nEsta ação não poderá ser desfeita.`)) {
+    if (await confirmarAcao(`Tem certeza que deseja excluir o usuário "${usuario.nome}"?\n\nCPF: ${usuario.cpf}\n\nEsta ação não poderá ser desfeita.`)) {
         if (SistemaStorage.removerUsuario(id)) {
             carregarListaUsuarios();
             alert('✅ Usuário excluído com sucesso!');
@@ -1346,7 +1346,7 @@ function ajustarFormularioUsuario(id) {
 }
 
 /** Gera uma nova senha temporária para o usuário (permissão: Redefinir senhas). */
-window.redefinirSenhaUsuario = function(id) {
+window.redefinirSenhaUsuario = async function(id) {
     if (!temPermissao('resetar_senhas')) {
         alert('❌ Você não tem permissão para redefinir senhas!');
         return;
@@ -1356,7 +1356,7 @@ window.redefinirSenhaUsuario = function(id) {
         alert('❌ Usuário não encontrado!');
         return;
     }
-    if (!confirm(`Gerar uma nova senha temporária para "${usuario.nome}"?\n\nA senha atual deixa de valer e a pessoa terá que criar outra no próximo acesso.`)) return;
+    if (!await confirmarAcao(`Gerar uma nova senha temporária para "${usuario.nome}"?\n\nA senha atual deixa de valer e a pessoa terá que criar outra no próximo acesso.`)) return;
     if (SistemaStorage.resetarSenhaUsuario(id)) {
         carregarListaUsuarios();
         mostrarSenhaTemporaria(usuario.nome, SistemaStorage.consumirSenhaTemporaria());
@@ -1616,10 +1616,10 @@ window.carregarListaUsuarios = function() {
             <div class="flex-grow-1">
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
-                        <h6 class="mb-1">${usuario.nome}</h6>
+                        <h6 class="mb-1">${escaparHtml(usuario.nome)}</h6>
                         <div class="small text-muted">
-                            <i class="fas fa-id-card me-1"></i> ${usuario.cpf}
-                            ${usuario.email ? `<br><i class="fas fa-envelope me-1"></i> ${usuario.email}` : ''}
+                            <i class="fas fa-id-card me-1"></i> ${escaparHtml(usuario.cpf)}
+                            ${usuario.email ? `<br><i class="fas fa-envelope me-1"></i> ${escaparHtml(usuario.email)}` : ''}
                         </div>
                     </div>
                     <div class="text-end">
@@ -1627,7 +1627,7 @@ window.carregarListaUsuarios = function() {
                             ${usuario.ativo ? 'Ativo' : 'Inativo'}
                         </span>
                         <br>
-                        <small class="text-muted">${perfilNome}</small>
+                        <small class="text-muted">${escaparHtml(perfilNome)}</small>
                     </div>
                 </div>
                 <div class="small text-muted mt-2">
@@ -1751,11 +1751,11 @@ function carregarLogs() {
         const tr = document.createElement('tr');
         tr.innerHTML = `
             <td>${log.data}</td>
-            <td>${log.usuario_nome}</td>
-            <td><span class="badge bg-info">${log.usuario_perfil}</span></td>
+            <td>${escaparHtml(log.usuario_nome)}</td>
+            <td><span class="badge bg-info">${escaparHtml(log.usuario_perfil)}</span></td>
             <td>${log.modulo}</td>
             <td><span class="badge bg-secondary">${log.acao}</span></td>
-            <td><small class="text-muted">${log.detalhes}</small></td>
+            <td><small class="text-muted">${escaparHtml(log.detalhes)}</small></td>
             <td><code>${log.ip}</code></td>
         `;
         tabela.appendChild(tr);
@@ -1812,6 +1812,11 @@ function configurarObservadorAbas() {
 // Modal Configurações
 
 function mostrarModalConfiguracoes() {
+    // Dois manipuladores de clique chamam esta função: ignora a segunda chamada logo em seguida
+    const agora = Date.now();
+    if (agora - (window.__ultimaAberturaConfig || 0) < 600) return;
+    window.__ultimaAberturaConfig = agora;
+
     console.log('🔧 Abrindo modal de configurações...');
     
     // Carregar TODAS as listas
@@ -1839,7 +1844,8 @@ function mostrarModalConfiguracoes() {
         modalElement.removeEventListener('hidden.bs.modal', limparModalConfiguracoes);
         
         // Adicionar listener NOVO e CORRETO
-        modalElement.addEventListener('hidden.bs.modal', function() {
+        if (modalElement.__aoFechar) { modalElement.removeEventListener('hidden.bs.modal', modalElement.__aoFechar); }
+        modalElement.__aoFechar = function() {
             console.log('Modal fechado, limpando...');
             
             // 1. Remover foco de qualquer elemento ativo
@@ -1863,7 +1869,8 @@ function mostrarModalConfiguracoes() {
             setTimeout(() => {
                 limparModalConfiguracoes();
             }, 100);
-        });
+        };
+        modalElement.addEventListener('hidden.bs.modal', modalElement.__aoFechar);
         
         // Mostrar o modal
         modal.show();
@@ -1974,10 +1981,10 @@ function atualizarTabelaDocentes() {
     docentesOrdenados.forEach(docente => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td>${docente.origem === 'RM' ? `${docente.cod_prof} <span class="badge bg-info text-dark ms-1">RM</span>` : docente.id}</td>
-            <td>${docente.nome}${docente.origem === 'RM' ? ' <i class="fas fa-lock text-muted ms-1" title="Nome sincronizado do RM"></i>' : ''}</td>
-            <td>${docente.disciplinas.join(', ')}</td>
-            <td>${docente.cursos.join(', ')}</td>
+            <td><span class="origem-bolinha ${docente.origem === 'RM' ? 'origem-rm' : 'origem-sistema'}" title="${docente.origem === 'RM' ? 'Docente do RM' : 'Cadastrado no sistema'}"></span>${docente.origem === 'RM' ? escaparHtml(docente.cod_prof) : docente.id}</td>
+            <td>${escaparHtml(docente.nome)}${docente.origem === 'RM' ? ' <i class="fas fa-lock text-muted ms-1" title="Nome sincronizado do RM"></i>' : ''}</td>
+            <td>${escaparHtml(docente.disciplinas.join(', '))}</td>
+            <td>${escaparHtml(docente.cursos.join(', '))}</td>
             <td>${docente.aulas}</td>
             <td>
                 ${docente.ativo ? 
@@ -2100,15 +2107,15 @@ function atualizarTabelaFaltas() {
         
         const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td>${docente.nome}</td>
-            <td>${falta.disciplina}</td>
-            <td>${falta.curso}</td>
+            <td>${escaparHtml(docente.nome)}</td>
+            <td>${escaparHtml(falta.disciplina)}</td>
+            <td>${escaparHtml(falta.curso)}</td>
             <td>${formatarDataCorreta(falta.data)}</td>
             <td>${falta.horarioInicio}</td>
             <td>${falta.horarioFim}</td>
             <td>${falta.quantidadeFaltas}</td>
             <td>${falta.justificada ? (falta.justificativa || 'Sim') : 'Não'}</td>
-            <td>${falta.observacoes || 'Sem observações'}</td>
+            <td>${escaparHtml(falta.observacoes || 'Sem observações')}</td>
             <td>
                 <span class="badge ${falta.justificada ? 'badge-justificada' : 'badge-falta'}">
                     ${falta.justificada ? 'Justificada' : 'Não Justificada'}
@@ -2211,7 +2218,7 @@ function carregarJustificativas() {
         item.innerHTML = `
             <div>
                 <i class="fas fa-file-alt text-primary me-2"></i>
-                <span class="fw-bold">${justificativa}</span>
+                <span class="fw-bold">${escaparHtml(justificativa)}</span>
                 <div class="small text-muted">
                     ${quantidadeUso} ${quantidadeUso === 1 ? 'falta registrada' : 'faltas registradas'} com esta justificativa
                 </div>
@@ -2560,7 +2567,7 @@ function criarItemDisciplinaDocente(disciplina = '', index) {
             <select class="form-select disciplina-select" data-index="${index}">
                 <option value="">Selecione uma disciplina</option>
                 ${SistemaStorage.getDisciplinasOrdenadas().map(d => 
-                    `<option value="${d}" ${d === disciplina ? 'selected' : ''}>${d}</option>`
+                    `<option value="${escaparHtml(d)}" ${d === disciplina ? 'selected' : ''}>${escaparHtml(d)}</option>`
                 ).join('')}
                 <option value="nova_disciplina">+ Nova Disciplina</option>
             </select>
@@ -2582,7 +2589,7 @@ function criarItemCursoDocente(curso = '', index) {
             <select class="form-select curso-select" data-index="${index}">
                 <option value="">Selecione um curso</option>
                 ${SistemaStorage.getCursosOrdenados().map(c => 
-                    `<option value="${c}" ${c === curso ? 'selected' : ''}>${c}</option>`
+                    `<option value="${escaparHtml(c)}" ${c === curso ? 'selected' : ''}>${escaparHtml(c)}</option>`
                 ).join('')}
                 <option value="novo_curso">+ Novo Curso</option>
             </select>
@@ -3149,12 +3156,12 @@ function carregarListaDisciplinas() {
         const item = document.createElement('div');
         item.className = 'list-group-item d-flex justify-content-between align-items-center';
         item.innerHTML = `
-            <span>${disciplina}</span>
+            <span>${escaparHtml(disciplina)}</span>
             <div>
-                <button class="btn btn-warning btn-sm me-1" onclick="editarDisciplina('${disciplina}')">
+                <button class="btn btn-warning btn-sm me-1" onclick="editarDisciplina(${argJs(disciplina)})">
                     <i class="fas fa-edit"></i>
                 </button>
-                <button class="btn btn-danger btn-sm" onclick="excluirDisciplina('${disciplina}')"
+                <button class="btn btn-danger btn-sm" onclick="excluirDisciplina(${argJs(disciplina)})"
                         ${emUso ? 'disabled title="Esta disciplina está em uso"' : ''}>
                     <i class="fas fa-trash"></i>
                 </button>
@@ -3282,13 +3289,13 @@ window.editarDisciplina = function(nomeAtual) {
     alert(`✅ Disciplina atualizada de "${nomeAtual}" para "${novoNomeTrim}"!`);
 };
 
-window.excluirDisciplina = function(nome) {
+window.excluirDisciplina = async function(nome) {
     if (SistemaStorage.disciplinaEmUso(nome)) {
         alert(`❌ Não é possível excluir a disciplina "${nome}"!\n\nEla está sendo utilizada por docentes ou faltas.`);
         return;
     }
     
-    if (!confirm(`Tem certeza que deseja excluir a disciplina "${nome}"?`)) {
+    if (!await confirmarAcao(`Tem certeza que deseja excluir a disciplina "${nome}"?`)) {
         return;
     }
     
@@ -3335,12 +3342,12 @@ function carregarListaCursos() {
         const item = document.createElement('div');
         item.className = 'list-group-item d-flex justify-content-between align-items-center';
         item.innerHTML = `
-            <span>${curso}</span>
+            <span>${escaparHtml(curso)}</span>
             <div>
-                <button class="btn btn-warning btn-sm me-1" onclick="editarCurso('${curso}')">
+                <button class="btn btn-warning btn-sm me-1" onclick="editarCurso(${argJs(curso)})">
                     <i class="fas fa-edit"></i>
                 </button>
-                <button class="btn btn-danger btn-sm" onclick="excluirCurso('${curso}')"
+                <button class="btn btn-danger btn-sm" onclick="excluirCurso(${argJs(curso)})"
                         ${emUso ? 'disabled title="Este curso está em uso"' : ''}>
                     <i class="fas fa-trash"></i>
                 </button>
@@ -3440,7 +3447,7 @@ function carregarResumoFaltasPorDocente(usarFiltro = false, faltasFiltradas = nu
         
         const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td>${docente.nome}</td>
+            <td>${escaparHtml(docente.nome)}</td>
             <td><strong>${totalFaltas}</strong></td>
             <td class="text-success">${justificadas}</td>
             <td class="text-danger">${naoJustificadas}</td>
@@ -3464,13 +3471,13 @@ function carregarResumoFaltasPorDocente(usarFiltro = false, faltasFiltradas = nu
     });
 }
 
-window.excluirCurso = function(nome) {
+window.excluirCurso = async function(nome) {
     if (SistemaStorage.cursoEmUso(nome)) {
         alert(`❌ Não é possível excluir o curso "${nome}"!\n\nEle está sendo utilizado por docentes ou faltas.`);
         return;
     }
     
-    if (!confirm(`Tem certeza que deseja excluir o curso "${nome}"?`)) {
+    if (!await confirmarAcao(`Tem certeza que deseja excluir o curso "${nome}"?`)) {
         return;
     }
     
@@ -3517,12 +3524,12 @@ function carregarListaJustificativasConfig() {
         const item = document.createElement('div');
         item.className = 'list-group-item d-flex justify-content-between align-items-center';
         item.innerHTML = `
-            <span>${justificativa}</span>
+            <span>${escaparHtml(justificativa)}</span>
             <div>
-                <button class="btn btn-warning btn-sm me-1" onclick="editarJustificativaConfig('${justificativa}')">
+                <button class="btn btn-warning btn-sm me-1" onclick="editarJustificativaConfig(${argJs(justificativa)})">
                     <i class="fas fa-edit"></i>
                 </button>
-                <button class="btn btn-danger btn-sm" onclick="excluirJustificativaConfig('${justificativa}')"
+                <button class="btn btn-danger btn-sm" onclick="excluirJustificativaConfig(${argJs(justificativa)})"
                         ${emUso ? 'disabled title="Esta justificativa está em uso"' : ''}>
                     <i class="fas fa-trash"></i>
                 </button>
@@ -3631,6 +3638,11 @@ function atualizarSelectsCursos() {
 function escaparHtml(texto) {
     return String(texto === null || texto === undefined ? '' : texto)
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+/** Argumento de texto seguro para um atributo onclick (aspas e símbolos tratados). */
+function argJs(valor) {
+    return escaparHtml(JSON.stringify(valor));
 }
 
 /** Transforma o JSON guardado no log em uma frase legível. */
@@ -3950,11 +3962,11 @@ window.visualizarDetalhesPerfil = function(perfilId) {
             usuariosHTML += `
                 <div class="list-group-item small">
                     <i class="fas fa-user me-2 ${usuario.ativo ? 'text-success' : 'text-secondary'}"></i>
-                    <strong>${usuario.nome}</strong>
+                    <strong>${escaparHtml(usuario.nome)}</strong>
                     <span class="badge ${usuario.ativo ? 'bg-success' : 'bg-secondary'} ms-2">
                         ${usuario.ativo ? 'Ativo' : 'Inativo'}
                     </span>
-                    <div class="text-muted">${usuario.cpf}</div>
+                    <div class="text-muted">${escaparHtml(usuario.cpf)}</div>
                 </div>
             `;
         });
@@ -3977,7 +3989,7 @@ window.visualizarDetalhesPerfil = function(perfilId) {
                     <div class="modal-header">
                         <h5 class="modal-title">
                             <i class="fas fa-user-shield me-2"></i>
-                            Detalhes do Perfil: ${perfil.nome}
+                            Detalhes do Perfil: ${escaparHtml(perfil.nome)}
                         </h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                     </div>
@@ -3985,7 +3997,7 @@ window.visualizarDetalhesPerfil = function(perfilId) {
                         <div class="row">
                             <div class="col-md-8">
                                 <h6>Descrição:</h6>
-                                <p>${perfil.descricao || 'Sem descrição'}</p>
+                                <p>${escaparHtml(perfil.descricao || 'Sem descrição')}</p>
                                 
                                 ${permissoesHTML}
                             </div>
@@ -4060,11 +4072,11 @@ window.visualizarDetalhesPerfil = function(perfilId) {
             usuariosHTML += `
                 <div class="list-group-item small">
                     <i class="fas fa-user me-2 ${usuario.ativo ? 'text-success' : 'text-secondary'}"></i>
-                    <strong>${usuario.nome}</strong>
+                    <strong>${escaparHtml(usuario.nome)}</strong>
                     <span class="badge ${usuario.ativo ? 'bg-success' : 'bg-secondary'} ms-2">
                         ${usuario.ativo ? 'Ativo' : 'Inativo'}
                     </span>
-                    <div class="text-muted">${usuario.cpf}</div>
+                    <div class="text-muted">${escaparHtml(usuario.cpf)}</div>
                 </div>
             `;
         });
@@ -4087,7 +4099,7 @@ window.visualizarDetalhesPerfil = function(perfilId) {
                     <div class="modal-header">
                         <h5 class="modal-title">
                             <i class="fas fa-user-shield me-2"></i>
-                            Detalhes do Perfil: ${perfil.nome}
+                            Detalhes do Perfil: ${escaparHtml(perfil.nome)}
                         </h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                     </div>
@@ -4095,7 +4107,7 @@ window.visualizarDetalhesPerfil = function(perfilId) {
                         <div class="row">
                             <div class="col-md-8">
                                 <h6>Descrição:</h6>
-                                <p>${perfil.descricao || 'Sem descrição'}</p>
+                                <p>${escaparHtml(perfil.descricao || 'Sem descrição')}</p>
                                 
                                 ${permissoesHTML}
                             </div>
@@ -4148,11 +4160,11 @@ window.visualizarPermissoesPerfil = function(perfilId) {
     // Criar tabela de permissões
     let html = `
         <div class="modal-header">
-            <h5 class="modal-title">Permissões do Perfil: ${perfil.nome}</h5>
+            <h5 class="modal-title">Permissões do Perfil: ${escaparHtml(perfil.nome)}</h5>
             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body">
-            <p class="text-muted mb-3">${perfil.descricao || 'Sem descrição'}</p>
+            <p class="text-muted mb-3">${escaparHtml(perfil.descricao || 'Sem descrição')}</p>
             
             <div class="table-responsive">
                 <table class="table table-sm">
@@ -4189,7 +4201,7 @@ window.visualizarPermissoesPerfil = function(perfilId) {
             html += `
                 <tr>
                     <td></td>
-                    <td>${nomePermissao}</td>
+                    <td>${escaparHtml(nomePermissao)}</td>
                     <td>
                         <span class="badge ${temPermissao ? 'bg-success' : 'bg-secondary'}">
                             ${temPermissao ? '✓ Permitido' : '✗ Negado'}
@@ -4231,7 +4243,7 @@ window.visualizarPermissoesPerfil = function(perfilId) {
     });
 };
 
-window.editarPermissoesPerfil = function(perfilId) {
+window.editarPermissoesPerfil = async function(perfilId) {
     if (!temPermissao('gerenciar_perfis')) {
         alert('❌ Você não tem permissão para editar permissões!');
         return;
@@ -4350,7 +4362,7 @@ window.editarPermissoesPerfil = function(perfilId) {
                 return;
         }
         
-        if (confirm(`Confirmar alteração das permissões do perfil "${perfil.nome}" para o modelo "${modelo}"?`)) {
+        if (await confirmarAcao(`Confirmar alteração das permissões do perfil "${perfil.nome}" para o modelo "${modelo}"?`)) {
             if (SistemaStorage.atualizarPerfil(perfilId, { permissoes: novasPermissoes })) {
                 alert(`✅ Permissões do perfil "${perfil.nome}" atualizadas com sucesso!`);
                 
@@ -4449,21 +4461,11 @@ function getIconeModulo(modulo) {
 }
 
 // Função para selecionar todos os checkboxes de um módulo
-window.selecionarTodosModulo = function(modulo) {
-    console.log('Selecionando todos do módulo:', modulo);
-    const checkboxes = document.querySelectorAll(`.permissao-checkbox[data-modulo="${modulo}"]`);
-    checkboxes.forEach(cb => cb.checked = true);
-};
 
 // Função para limpar todos os checkboxes de um módulo
-window.limparTodosModulo = function(modulo) {
-    console.log('Limpando todos do módulo:', modulo);
-    const checkboxes = document.querySelectorAll(`.permissao-checkbox[data-modulo="${modulo}"]`);
-    checkboxes.forEach(cb => cb.checked = false);
-};
 
 // Função para salvar as permissões (sobrescrevendo a existente)
-function salvarPermissoes() {
+async function salvarPermissoes() {
     console.log('Salvando permissões...');
     
     if (!perfilEditandoId) {
@@ -4489,7 +4491,7 @@ function salvarPermissoes() {
     console.log('Novas permissões:', novasPermissoes);
     
     // Confirmar com o usuário
-    if (!confirm(`Deseja salvar as novas permissões para o perfil "${perfil.nome}"?`)) {
+    if (!await confirmarAcao(`Deseja salvar as novas permissões para o perfil "${perfil.nome}"?`)) {
         return;
     }
     
@@ -4657,7 +4659,7 @@ window.editarPerfil = function(id) {
     }
 };
 
-window.excluirPerfil = function(id) {
+window.excluirPerfil = async function(id) {
     if (!temPermissao('gerenciar_perfis')) {
         alert('❌ Você não tem permissão para excluir perfis!');
         return;
@@ -4666,7 +4668,7 @@ window.excluirPerfil = function(id) {
     const perfil = SistemaStorage.getPerfilPorId(id);
     if (!perfil) return;
     
-    if (confirm(`Tem certeza que deseja excluir o perfil "${perfil.nome}"?\n\nEsta ação não poderá ser desfeita.`)) {
+    if (await confirmarAcao(`Tem certeza que deseja excluir o perfil "${perfil.nome}"?\n\nEsta ação não poderá ser desfeita.`)) {
         if (SistemaStorage.removerPerfil(id)) {
             carregarListaPerfis();
             alert('✅ Perfil excluído com sucesso!');
@@ -4683,6 +4685,12 @@ function gerarRelatorioDocentes() {
     
     const { dataInicio, dataFim } = getDatasFiltroAtual();
     const temFiltro = filtroAtivo();
+
+    // O servidor confere a permissão e registra no log quem gerou o relatório e de que período
+    if (!SistemaStorage.registrarExportacao('docentes', dataInicio, dataFim)) {
+        alert('❌ ' + SistemaStorage.mensagemDoErro('Erro ao autorizar o relatório!'));
+        return;
+    }
     
     const faltasParaRelatorio = temFiltro 
         ? getFaltasFiltradasPorPeriodo(dataInicio, dataFim)
@@ -4831,12 +4839,15 @@ ${index + 1}. ${docente.nome}
                     margin-top: 20px;
                     text-align: center;
                 }
+                @media print {
+                    .no-print { display: none !important; }
+                }
             </style>
         </head>
         <body>
             <h1>📄 Relatório de Docentes</h1>
-            <pre>${relatorio}</pre>
-            <div class="footer">
+            <pre>${escaparHtml(relatorio)}</pre>
+            <div class="footer no-print">
                 <button class="btn-print" onclick="window.print()">🖨️ Imprimir Relatório</button>
                 <button class="btn-close" onclick="window.close()">✖️ Fechar</button>
             </div>

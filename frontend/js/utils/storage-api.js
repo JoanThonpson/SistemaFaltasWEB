@@ -305,6 +305,21 @@ const SistemaStorage = (() => {
   };
   const getOpcoesLogs = () => pegar('/api/logs/opcoes');
 
+  // ---------- exportação de relatórios: o servidor confere a permissão e registra no log ----------
+  const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const dataParaApi = (v) => (Object.prototype.toString.call(v) === '[object Date]' ? isoLocal(v) : (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : undefined));
+  function registrarExportacao(relatorio, de, ate) {
+    ultimoErro = null;
+    try {
+      enviar('POST', '/api/relatorios/exportacoes', { relatorio, de: dataParaApi(de), ate: dataParaApi(ate) });
+      return true;
+    } catch (e) {
+      if (e.status === 401 && e.codigo === 'NAO_AUTENTICADO') { window.location.replace(PAGINA_DE_LOGIN); return false; }
+      ultimoErro = e.message;
+      return false;
+    }
+  }
+
   function tratarFalhaDeCarga(e) {
     if (e.status === 401 || e.codigo === 'TROCA_SENHA_OBRIGATORIA') {
       window.location.replace(PAGINA_DE_LOGIN);
@@ -398,6 +413,7 @@ const SistemaStorage = (() => {
     getCatalogoPermissoes,
     buscarLogs,
     getOpcoesLogs,
+    registrarExportacao,
   };
 })();
 
