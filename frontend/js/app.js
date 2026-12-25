@@ -3257,8 +3257,8 @@ function atualizarSelectsDisciplinas() {
     }
 }
 
-window.editarDisciplina = function(nomeAtual) {
-    const novoNome = prompt(`Editar disciplina:\n\nNome atual: ${nomeAtual}\n\nDigite o novo nome:`, nomeAtual);
+window.editarDisciplina = async function(nomeAtual) {
+    const novoNome = await solicitarTexto({ titulo: 'Editar disciplina', detalhe: `Nome atual: ${nomeAtual}`, rotulo: 'Novo nome da disciplina', valorInicial: nomeAtual });
     
     if (!novoNome || novoNome.trim() === nomeAtual) return;
     
@@ -4584,8 +4584,8 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 // ========== FUNÇÕES PARA EDITAR CURSOS ==========
-window.editarCurso = function(nomeAtual) {
-    const novoNome = prompt(`Editar curso:\n\nNome atual: ${nomeAtual}\n\nDigite o novo nome:`, nomeAtual);
+window.editarCurso = async function(nomeAtual) {
+    const novoNome = await solicitarTexto({ titulo: 'Editar curso', detalhe: `Nome atual: ${nomeAtual}`, rotulo: 'Novo nome do curso', valorInicial: nomeAtual });
     
     if (!novoNome || novoNome.trim() === nomeAtual) return;
     
@@ -4614,8 +4614,8 @@ window.editarCurso = function(nomeAtual) {
 };
 
 // ========== FUNÇÕES PARA EDITAR JUSTIFICATIVAS ==========
-window.editarJustificativaConfig = function(descricaoAtual) {
-    const novaDescricao = prompt(`Editar justificativa:\n\nDescrição atual: ${descricaoAtual}\n\nDigite a nova descrição:`, descricaoAtual);
+window.editarJustificativaConfig = async function(descricaoAtual) {
+    const novaDescricao = await solicitarTexto({ titulo: 'Editar justificativa', detalhe: `Descrição atual: ${descricaoAtual}`, rotulo: 'Nova descrição da justificativa', valorInicial: descricaoAtual });
     
     if (!novaDescricao || novaDescricao.trim() === descricaoAtual) return;
     

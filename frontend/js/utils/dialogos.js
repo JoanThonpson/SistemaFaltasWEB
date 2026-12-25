@@ -116,8 +116,72 @@
     });
   }
 
+  /** Janela com um campo de texto. Devolve o texto digitado (sem espaços nas pontas) ou null se cancelar. */
+  function solicitarTexto(opcoes = {}) {
+    if (!bootstrapPronto() || !document.body) {
+      const r = window.prompt(`${opcoes.titulo || ''}\n\n${opcoes.detalhe || ''}`, opcoes.valorInicial || '');
+      return Promise.resolve(r === null ? null : r.trim());
+    }
+    return new Promise((resolver) => {
+      const el = document.createElement('div');
+      el.className = 'modal fade';
+      el.tabIndex = -1;
+      el.style.zIndex = '2100';
+      el.innerHTML = `
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title"><i class="fas fa-pen me-2"></i><span data-titulo></span></h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+              <p class="text-muted mb-3" data-detalhe></p>
+              <label class="form-label" data-rotulo></label>
+              <input type="text" class="form-control" maxlength="150" data-campo>
+              <div class="invalid-feedback">Informe um valor.</div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+              <button type="button" class="btn btn-primary" data-salvar>Salvar</button>
+            </div>
+          </div>
+        </div>`;
+      el.querySelector('[data-titulo]').textContent = opcoes.titulo || 'Informe o valor';
+      const detalhe = el.querySelector('[data-detalhe]');
+      detalhe.style.whiteSpace = 'pre-line';
+      detalhe.textContent = opcoes.detalhe || '';
+      detalhe.style.display = opcoes.detalhe ? '' : 'none';
+      el.querySelector('[data-rotulo]').textContent = opcoes.rotulo || '';
+      const campo = el.querySelector('[data-campo]');
+      campo.value = opcoes.valorInicial || '';
+
+      let resposta = null;
+      const salvar = () => {
+        const valor = campo.value.trim();
+        if (!valor) { campo.classList.add('is-invalid'); campo.focus(); return; }
+        resposta = valor;
+        modal.hide();
+      };
+      el.querySelector('[data-salvar]').addEventListener('click', salvar);
+      campo.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); salvar(); } });
+      campo.addEventListener('input', () => campo.classList.remove('is-invalid'));
+      el.addEventListener('shown.bs.modal', () => {
+        const fundos = document.querySelectorAll('.modal-backdrop');
+        if (fundos.length) fundos[fundos.length - 1].style.zIndex = '2090';
+        campo.focus();
+        campo.select();
+      });
+      el.addEventListener('hidden.bs.modal', () => { el.remove(); resolver(resposta); });
+
+      document.body.appendChild(el);
+      const modal = new bootstrap.Modal(el, { backdrop: 'static', keyboard: true });
+      modal.show();
+    });
+  }
+
   window.mostrarAviso = mostrarAviso;
   window.confirmarAcao = confirmarAcao;
+  window.solicitarTexto = solicitarTexto;
   window.alert = (mensagem) => mostrarAviso(mensagem);
   window.__dialogos = { classificar };
 })();
