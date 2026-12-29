@@ -19,6 +19,7 @@ const MONTAGEM = [
   ['/docentes', require('./docentes')],
   ['/faltas', require('./faltas')],
   ['/relatorios', require('./relatorios')],
+  ['/dados', require('./dados')],
 ];
 
 const router = express.Router();
