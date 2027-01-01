@@ -57,20 +57,42 @@ function disponivel() {
   return simulado() || config.rm.configurado;
 }
 
-async function lerDoRM() {
-  const sql = require('mssql'); // carregado só quando precisa
-  const rm = config.rm;
-  const pool = new sql.ConnectionPool({
+/**
+ * Monta a configuração da conexão.
+ *  - Login do SQL Server: RM_USER + RM_PASSWORD.
+ *  - Login do Windows/AD: acrescente RM_DOMAIN (ex.: PIODECIMO) e use em RM_USER só o usuário;
+ *    também vale escrever RM_USER=PIODECIMO\\usuario. A conexão usa NTLM com esse usuário e senha.
+ */
+function montarConfiguracao(rm = config.rm, dominioEnv = process.env.RM_DOMAIN) {
+  let usuario = rm.user;
+  let dominio = dominioEnv ? String(dominioEnv).trim() : '';
+  if (!dominio && usuario.includes('\\')) {
+    [dominio, usuario] = [usuario.split('\\')[0], usuario.split('\\').slice(1).join('\\')];
+  }
+  const configuracao = {
     server: rm.host,
     port: rm.port,
     database: rm.database,
-    user: rm.user,
+    user: usuario,
     password: rm.password,
     connectionTimeout: rm.timeoutMs,
     requestTimeout: rm.timeoutMs,
     pool: { max: 1, min: 0 },
     options: { encrypt: rm.encrypt, trustServerCertificate: rm.trustServerCertificate },
-  });
+  };
+  if (dominio) configuracao.domain = dominio;
+  return configuracao;
+}
+
+/** Texto curto para mostrar como a conexão se autentica (sem a senha). */
+function descricaoAutenticacao(rm = config.rm, dominioEnv = process.env.RM_DOMAIN) {
+  const c = montarConfiguracao(rm, dominioEnv);
+  return c.domain ? `Windows/AD (${c.domain}\\${c.user})` : `SQL Server (${c.user})`;
+}
+
+async function lerDoRM() {
+  const sql = require('mssql'); // carregado só quando precisa
+  const pool = new sql.ConnectionPool(montarConfiguracao());
   try {
     await pool.connect();
     const resposta = await pool
@@ -100,4 +122,4 @@ async function ler() {
   return lerDoRM();
 }
 
-module.exports = { CONSULTA, simulado, disponivel, ler, lerDoRM, arquivoSimulado };
+module.exports = { CONSULTA, simulado, disponivel, ler, lerDoRM, arquivoSimulado, montarConfiguracao, descricaoAutenticacao };

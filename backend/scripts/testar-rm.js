@@ -6,7 +6,7 @@
  * (no Docker:  docker compose exec <serviço> node backend/scripts/testar-rm.js)
  */
 const { config } = require('../src/config/env');
-const { lerDoRM } = require('../src/services/rmFonte');
+const { lerDoRM, descricaoAutenticacao } = require('../src/services/rmFonte');
 
 const rm = config.rm;
 console.log('--- Teste de conexão com o RM (somente leitura) ---');
@@ -15,7 +15,8 @@ if (!rm.configurado) {
   process.exit(1);
 }
 console.log(`Servidor : ${rm.host}:${rm.port}`);
-console.log(`Banco    : ${rm.database}   Usuário: ${rm.user}`);
+console.log(`Banco    : ${rm.database}`);
+console.log(`Login    : ${descricaoAutenticacao()}`);
 console.log(`Consulta : coligada ${config.sync.coligada}, períodos a partir de ${config.sync.anoInicial}`);
 
 const inicio = Date.now();
@@ -34,6 +35,8 @@ lerDoRM()
       console.log('Dica: você está na rede da instituição? O servidor e a porta do RM estão liberados para esta máquina?');
     } else if (/login failed|Login failed/i.test(erro.message)) {
       console.log('Dica: confira RM_USER e RM_PASSWORD (o usuário precisa de permissão de leitura nesse banco).');
+      console.log('Se você entra no SSMS com a conta do Windows/AD, preencha também RM_DOMAIN (o que aparece antes da barra no comando whoami) e use em RM_USER só o usuário.');
+      console.log('Senha com # ou espaço no .env: coloque entre aspas, por exemplo RM_PASSWORD="minha#senha".');
     }
     process.exit(1);
   });

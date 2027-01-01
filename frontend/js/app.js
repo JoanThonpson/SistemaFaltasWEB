@@ -4750,9 +4750,14 @@ function gerarRelatorioDocentes() {
 ───────────────────────────────────────────────────────────────
 `;
     
+    // A lista traz só quem teve falta no período (ativo ou não); o resumo geral acima continua completo.
     const docentesOrdenados = SistemaStorage.docentes
-        .filter(docente => docente.ativo !== false)
+        .filter(docente => faltasParaRelatorio.some(f => f.docenteId === docente.id))
         .sort((a, b) => a.nome.localeCompare(b.nome));
+
+    if (docentesOrdenados.length === 0) {
+        relatorio += '\nNenhum docente com falta no período.\n';
+    }
     
     docentesOrdenados.forEach((docente, index) => {
         const faltasDocente = faltasParaRelatorio
@@ -4766,7 +4771,7 @@ function gerarRelatorioDocentes() {
         const percentualDocente = faltasDocente > 0 ? Math.round((faltasJustDocente / faltasDocente) * 100) : 0;
         
         relatorio += `
-${index + 1}. ${docente.nome}
+${index + 1}. ${docente.nome}${docente.ativo === false ? ' (inativo)' : ''}
    📚 Disciplinas: ${docente.disciplinas.join(', ')}
    🎓 Cursos: ${docente.cursos.join(', ')}
    ⏱️  Aulas/Semana: ${docente.aulas}
