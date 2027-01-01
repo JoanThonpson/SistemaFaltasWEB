@@ -3407,14 +3407,15 @@ function carregarResumoFaltasPorDocente(usarFiltro = false, faltasFiltradas = nu
     }
     
     // FILTRAR APENAS DOCENTES ATIVOS
-    const docentesAtivos = SistemaStorage.docentes.filter(docente => docente.ativo !== false);
+    // Todos os docentes (ativos ou não): quem tem falta no período aparece; quem não tem, não.
+    const docentesAtivos = SistemaStorage.docentes;
     
     if (docentesAtivos.length === 0) {
         tbody.innerHTML = `
             <tr>
                 <td colspan="5" class="text-center text-muted py-3">
                     <i class="fas fa-user-slash me-2"></i>
-                    Nenhum docente ativo encontrado
+                    Nenhum docente cadastrado
                 </td>
             </tr>
         `;
@@ -3438,6 +3439,7 @@ function carregarResumoFaltasPorDocente(usarFiltro = false, faltasFiltradas = nu
     
     docentesOrdenados.forEach(docente => {
         const faltasDocente = faltasParaAnalise.filter(f => f.docenteId === docente.id);
+        if (faltasDocente.length === 0) return; // sem falta no período: não entra no resumo
         const totalFaltas = faltasDocente.reduce((sum, f) => sum + (f.quantidadeFaltas || 0), 0);
         const justificadas = faltasDocente
             .filter(f => f.justificada)
@@ -3447,7 +3449,7 @@ function carregarResumoFaltasPorDocente(usarFiltro = false, faltasFiltradas = nu
         
         const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td>${escaparHtml(docente.nome)}</td>
+            <td>${escaparHtml(docente.nome)}${docente.ativo === false ? ' <span class="badge bg-secondary ms-1">Inativo</span>' : ''}</td>
             <td><strong>${totalFaltas}</strong></td>
             <td class="text-success">${justificadas}</td>
             <td class="text-danger">${naoJustificadas}</td>
